@@ -538,18 +538,39 @@ function renderHit({ tx, matched }) {
   li.append(top, sub);
   if (single) return li;
 
-  // 多筆合一的交易：列出細目。沒命中的細目先收起來，點一下展開
+  // 多筆合一的交易：細目依科目分組，預設收合，點科目那一行展開。
+  // 只有品項備註直接命中關鍵字的那一組會自動展開，因為那正是使用者在找的東西。
+  const tokens = $("#q").value.toLowerCase().split(/\s+/).filter(Boolean);
   const items = el("ul", "items");
-  const line = (s, dim) => {
-    const row = el("li", dim ? "dim" : "");
-    row.append(el("span", null, [s.acct, s.memo].filter(Boolean).join(" · ")), el("span", "amt", money(s.amt, tx.cur)));
-    return row;
+  const groups = (splits, dim) => {
+    const byAcct = new Map();
+    for (const s of splits) byAcct.set(s.g, [...(byAcct.get(s.g) || []), s]);
+    return [...byAcct.values()].map((group) => {
+      const row = el("li", dim ? "dim" : "");
+      const amount = money(group.reduce((n, s) => n + s.amt, 0), tx.cur);
+      if (group.length === 1) {
+        row.classList.add("one");
+        row.append(el("span", null, [group[0].acct, group[0].memo].filter(Boolean).join(" · ")), el("span", "amt", amount));
+        return row;
+      }
+      const box = el("details");
+      box.open = group.some((s) => s.memo && tokens.some((tk) => s.memo.toLowerCase().includes(tk)));
+      const head = el("summary");
+      head.append(el("span", null, group[0].acct + " · " + t("itemCount", group.length)), el("span", "amt", amount));
+      box.append(head, ...group.map((s) => {
+        const line = el("div", "line");
+        line.append(el("span", null, s.memo || t("noMemo")), el("span", "amt", money(s.amt, tx.cur)));
+        return line;
+      }));
+      row.append(box);
+      return row;
+    });
   };
-  items.append(...matched.map((s) => line(s, false)));
+  items.append(...groups(matched, false));
   const rest = tx.splits.filter((s) => !matched.includes(s));
   if (rest.length) {
     const more = el("li", "more", t("otherItems", rest.length, money(rest.reduce((n, s) => n + s.amt, 0), tx.cur)));
-    more.addEventListener("click", () => more.replaceWith(...rest.map((s) => line(s, true))));
+    more.addEventListener("click", () => more.replaceWith(...groups(rest, true)));
     items.append(more);
   }
   li.append(items);
