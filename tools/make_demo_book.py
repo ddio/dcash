@@ -20,32 +20,62 @@ NAMES = {
            "groceries": "Groceries", "transport": "Transport", "household": "Household", "fun": "Fun",
            "health": "Health"},
 }
-# (描述, [(科目, 最低, 最高, 品項備註)], 每月大約幾次)
+# (描述, [(科目, 最低, 最高, [品項備註的選項])], 每月大約幾次)
 TEMPLATES = {
     "zh": [
-        ("巷口早餐店", [("breakfast", 45, 95, "蛋餅、豆漿")], 9),
-        ("自助餐", [("lunch", 85, 140, "")], 8),
-        ("街角咖啡", [("coffee", 60, 150, "拿鐵")], 5),
-        ("咖啡豆", [("coffee", 380, 520, "半磅")], 0.4),
-        ("傳統市場", [("groceries", 180, 520, "青菜、雞蛋"), ("household", 40, 120, "垃圾袋")], 3),
-        ("公車儲值", [("transport", 200, 500, "")], 0.8),
-        ("計程車", [("transport", 150, 320, "")], 0.5),
-        ("五金行", [("household", 60, 450, "燈泡")], 0.6),
-        ("夜市", [("fun", 120, 400, "")], 1.2),
-        ("藥局", [("health", 80, 380, "")], 0.4),
+        ("巷口早餐店", [("breakfast", 45, 95, ["蛋餅、豆漿", "蘿蔔糕、紅茶", "飯糰"])], 7),
+        ("麵包店", [("breakfast", 60, 140, ["吐司", "可頌 x2", "菠蘿麵包"])], 2),
+        ("自助餐", [("lunch", 85, 140, [""])], 5),
+        ("拉麵店", [("lunch", 220, 320, ["豚骨拉麵", "沾麵"])], 1.5),
+        ("水餃店", [("lunch", 70, 120, ["水餃 12 顆", "酸辣湯"])], 2),
+        ("街角咖啡", [("coffee", 60, 150, ["拿鐵", "美式", "手沖"])], 3),
+        ("咖啡豆", [("coffee", 380, 520, ["半磅"])], 0.4),
+        ("傳統市場", [("groceries", 180, 520, ["青菜、雞蛋", "豬肉、豆腐", "水果"])], 3),
+        ("雜貨店", [("household", 40, 160, ["垃圾袋", "菜瓜布", "電池"])], 0.7),
+        ("超市", [("groceries", 150, 480, ["牛奶、吐司", "雞胸肉、青菜", "米 2kg"])], 2.5),
+        ("藥妝店", [("household", 90, 360, ["洗髮精", "牙膏 x2", "衛生紙"])], 1),
+        ("公車儲值", [("transport", 200, 500, [""])], 0.8),
+        ("計程車", [("transport", 150, 320, ["去車站", "回家"])], 0.5),
+        ("腳踏車行", [("transport", 100, 600, ["補胎", "換煞車皮"])], 0.2),
+        ("五金行", [("household", 60, 450, ["燈泡", "延長線", "螺絲起子"])], 0.6),
+        ("夜市", [("fun", 120, 400, ["雞排、珍奶", "套圈圈"])], 1.2),
+        ("書店", [("fun", 220, 480, ["小說", "雜誌", "筆記本"])], 0.5),
+        ("電影院", [("fun", 280, 340, ["電影票"])], 0.4),
+        ("藥局", [("health", 80, 380, ["感冒藥", "OK 繃", "維他命"])], 0.4),
+        ("診所", [("health", 150, 250, ["掛號費"])], 0.3),
     ],
     "en": [
-        ("Corner breakfast shop", [("breakfast", 45, 95, "egg crepe, soy milk")], 9),
-        ("Lunch buffet", [("lunch", 85, 140, "")], 8),
-        ("Street coffee stand", [("coffee", 60, 150, "latte")], 5),
-        ("Coffee beans", [("coffee", 380, 520, "half pound")], 0.4),
-        ("Farmers market", [("groceries", 180, 520, "greens, eggs"), ("household", 40, 120, "bin bags")], 3),
-        ("Bus card top-up", [("transport", 200, 500, "")], 0.8),
-        ("Taxi", [("transport", 150, 320, "")], 0.5),
-        ("Hardware store", [("household", 60, 450, "light bulb")], 0.6),
-        ("Night market", [("fun", 120, 400, "")], 1.2),
-        ("Pharmacy", [("health", 80, 380, "")], 0.4),
+        ("Corner breakfast shop", [("breakfast", 45, 95, ["egg crepe, soy milk", "turnip cake, tea", "rice ball"])], 7),
+        ("Bakery", [("breakfast", 60, 140, ["toast loaf", "croissant x2", "melon bun"])], 2),
+        ("Lunch buffet", [("lunch", 85, 140, [""])], 5),
+        ("Ramen shop", [("lunch", 220, 320, ["tonkotsu ramen", "dipping noodles"])], 1.5),
+        ("Dumpling house", [("lunch", 70, 120, ["12 dumplings", "hot and sour soup"])], 2),
+        ("Street coffee stand", [("coffee", 60, 150, ["latte", "americano", "pour-over"])], 3),
+        ("Coffee beans", [("coffee", 380, 520, ["half pound"])], 0.4),
+        ("Farmers market", [("groceries", 180, 520, ["greens, eggs", "pork, tofu", "fruit"])], 3),
+        ("General store", [("household", 40, 160, ["bin bags", "sponges", "batteries"])], 0.7),
+        ("Supermarket", [("groceries", 150, 480, ["milk, bread", "chicken, greens", "rice 2kg"])], 2.5),
+        ("Drugstore", [("household", 90, 360, ["shampoo", "toothpaste x2", "tissue"])], 1),
+        ("Bus card top-up", [("transport", 200, 500, [""])], 0.8),
+        ("Taxi", [("transport", 150, 320, ["to the station", "ride home"])], 0.5),
+        ("Bike shop", [("transport", 100, 600, ["flat tyre", "brake pads"])], 0.2),
+        ("Hardware store", [("household", 60, 450, ["light bulb", "extension cord", "screwdriver"])], 0.6),
+        ("Night market", [("fun", 120, 400, ["fried chicken, bubble tea", "ring toss"])], 1.2),
+        ("Bookshop", [("fun", 220, 480, ["novel", "magazine", "notebook"])], 0.5),
+        ("Cinema", [("fun", 280, 340, ["movie ticket"])], 0.4),
+        ("Pharmacy", [("health", 80, 380, ["cold medicine", "plasters", "vitamins"])], 0.4),
+        ("Clinic", [("health", 150, 250, ["registration fee"])], 0.3),
     ],
+}
+# 一次買很多樣的採購：同一科目多個細目，用來示範查帳的細目收合
+HAULS = {
+    "zh": ("家具店採購", "household", [("磁吸式調味料架", 299), ("深盤 x2", 398), ("湯杯 x2", 358), ("鍋蓋置架", 399),
+                                   ("收納盒 x3", 447), ("抱枕套", 249), ("砧板", 329), ("掛勾 x4", 196)],
+           ("groceries", "餅乾", 120)),
+    "en": ("Furniture store haul", "household", [("magnetic spice rack", 299), ("deep plates x2", 398), ("soup cups x2", 358),
+                                                 ("pot lid holder", 399), ("storage boxes x3", 447), ("cushion cover", 249),
+                                                 ("cutting board", 329), ("hooks x4", 196)],
+           ("groceries", "biscuits", 120)),
 }
 
 
@@ -96,15 +126,25 @@ def main():
     start = dt.date(today.year - 2, 1, 1)
     entries, total = [], 0
     day = start
+    def record(day, desc, splits):
+        nonlocal total
+        total += sum(s["amount"] for s in splits)
+        entries.append({"id": str(uuid.UUID(int=rng.getrandbits(128), version=4)),
+                        "date": day.isoformat(), "description": desc, "note": "",
+                        "pay_account": guid["wallet"], "splits": splits})
+
+    haul_desc, haul_key, haul_pool, (extra_key, extra_memo, extra_amount) = HAULS[lang]
     while day < today:
         for desc, parts, per_month in TEMPLATES[lang]:
             if rng.random() < per_month / 30:
-                splits = [{"account": guid[k], "amount": rng.randrange(lo, hi + 1, 5), "memo": memo}
-                          for k, lo, hi, memo in parts]
-                total += sum(s["amount"] for s in splits)
-                entries.append({"id": str(uuid.UUID(int=rng.getrandbits(128), version=4)),
-                                "date": day.isoformat(), "description": desc, "note": "",
-                                "pay_account": guid["wallet"], "splits": splits})
+                record(day, desc, [{"account": guid[k], "amount": rng.randrange(lo, hi + 1, 5), "memo": rng.choice(memos)}
+                                   for k, lo, hi, memos in parts])
+        # 大約每四個月一次，另外固定在六天前放一筆，讓它出現在最近的紀錄裡
+        if rng.random() < 0.25 / 30 or day == today - dt.timedelta(days=6):
+            splits = [{"account": guid[haul_key], "amount": price, "memo": memo}
+                      for memo, price in rng.sample(haul_pool, rng.randint(4, 6))]
+            splits.append({"account": guid[extra_key], "amount": extra_amount, "memo": extra_memo})
+            record(day, haul_desc, splits)
         day += dt.timedelta(days=1)
 
     tx = Transaction(book)
