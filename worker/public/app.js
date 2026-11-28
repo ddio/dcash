@@ -583,6 +583,35 @@ async function removeEntry(e, button) {
   renderAll();
 }
 
+// ---- 安裝到主畫面 -------------------------------------------------------
+// 只在「還沒安裝」時出現：已經從主畫面開啟（standalone）就不顯示。
+// Android／桌面 Chrome 會在可安裝且尚未安裝時送出 beforeinstallprompt，可以直接跳安裝視窗；
+// iOS 沒有這個機制，只能提示使用者自己從分享選單加入。
+let installEvent = null;
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); installEvent = ev; renderInstall(); });
+addEventListener("appinstalled", () => { installEvent = null; renderInstall(); });
+
+function renderInstall() {
+  let dismissed = false;
+  try { dismissed = localStorage.getItem("dcash.installDismissed") === "1"; } catch { /* 當作沒按過 */ }
+  const box = $("#install");
+  box.hidden = isStandalone() || dismissed || !(installEvent || isIos);
+  if (box.hidden) return;
+  $("#install-text").textContent = t(installEvent ? "installText" : "installIos");
+  $("#install-btn").hidden = !installEvent;
+}
+
+async function doInstall() {
+  if (!installEvent) return;
+  installEvent.prompt();
+  await installEvent.userChoice.catch(() => {});
+  installEvent = null;          // 同一個事件只能用一次；使用者取消的話瀏覽器之後會再送
+  renderInstall();
+}
+
 // ---- 版面 ---------------------------------------------------------------
 function showTab(name) {
   for (const s of document.querySelectorAll(".tab")) s.hidden = s.id !== "tab-" + name;
@@ -593,6 +622,7 @@ function showTab(name) {
 
 function renderAll() {
   renderBanner();
+  renderInstall();
   renderBalances();
   if (!$("#tab-search").hidden) renderSearch();
   if (!$("#tab-inbox").hidden) renderInbox();
@@ -631,6 +661,11 @@ async function main() {
   $("#q-range").addEventListener("change", () => { state.shown = 100; renderSearch(); });
   $("#q-more").addEventListener("click", () => { state.shown += 200; renderSearch(); });
   $("#lang-toggle").addEventListener("click", () => { i18n.toggle(); applyLanguage(); });
+  $("#install-btn").addEventListener("click", doInstall);
+  $("#install-dismiss").addEventListener("click", () => {
+    try { localStorage.setItem("dcash.installDismissed", "1"); } catch { /* 只影響這次瀏覽 */ }
+    renderInstall();
+  });
   addEventListener("online", () => refresh().catch(() => {}));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh().catch(() => {}); });
 
