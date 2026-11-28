@@ -1,7 +1,7 @@
 // 只快取外殼檔案，讓沒訊號時也能打開並把帳先記在手機裡。
 // 一律先走網路，失敗才用快取；/api、/login 完全不經手。
-const CACHE = "dcash-shell-v1";
-const SHELL = ["/", "/app.js", "/style.css", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "dcash-shell-v2";
+const SHELL = ["/", "/app.js", "/i18n.js", "/style.css", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -1,6 +1,6 @@
 {
-  "name": "隨手記",
-  "short_name": "隨手記",
+  "name": "dcash",
+  "short_name": "dcash",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

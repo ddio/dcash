@@ -12,6 +12,7 @@ interface Env {
 
 type Role = "user" | "sync";
 
+// 錯誤訊息一律是代碼，由網頁依語言顯示
 class HttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -45,10 +46,10 @@ async function authenticate(req: Request, env: Env): Promise<Role> {
   }
   const team = env.ACCESS_TEAM_DOMAIN;
   if (!team || !env.ACCESS_AUD || !env.ALLOWED_EMAIL) {
-    throw new HttpError(503, "Access 尚未設定（ACCESS_TEAM_DOMAIN / ACCESS_AUD）");
+    throw new HttpError(503, "not_configured");
   }
   const token = req.headers.get("cf-access-jwt-assertion");
-  if (!token) throw new HttpError(401, "未登入");
+  if (!token) throw new HttpError(401, "unauthenticated");
   let keys = jwks.get(team);
   if (!keys) {
     keys = createRemoteJWKSet(new URL(`https://${team}/cdn-cgi/access/certs`));
@@ -62,12 +63,12 @@ async function authenticate(req: Request, env: Env): Promise<Role> {
       algorithms: ["RS256"],
     }));
   } catch {
-    throw new HttpError(401, "登入憑證無效");
+    throw new HttpError(401, "bad_token");
   }
   const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
   if (email && email === env.ALLOWED_EMAIL.toLowerCase()) return "user";
   if (!email && env.SYNC_CLIENT_ID && payload.common_name === env.SYNC_CLIENT_ID) return "sync";
-  throw new HttpError(403, "沒有權限");
+  throw new HttpError(403, "forbidden");
 }
 
 // ---- 小工具 -------------------------------------------------------------
@@ -81,11 +82,11 @@ const now = () => new Date().toISOString();
 
 async function readJson(req: Request, maxBytes: number): Promise<any> {
   const text = await req.text();
-  if (text.length > maxBytes) throw new HttpError(413, "內容太大");
+  if (text.length > maxBytes) throw new HttpError(413, "too_large");
   try {
     return JSON.parse(text);
   } catch {
-    throw new HttpError(400, "不是合法的 JSON");
+    throw new HttpError(400, "bad_json");
   }
 }
 
@@ -102,24 +103,24 @@ interface Split {
 
 function parseEntry(body: any) {
   const bad = (msg: string) => new HttpError(400, msg);
-  if (!body || typeof body !== "object") throw bad("格式錯誤");
+  if (!body || typeof body !== "object") throw bad("bad_format");
   const { date, description, pay_account } = body;
   const note = body.note ?? "";
-  if (typeof date !== "string" || !DATE.test(date) || Number.isNaN(Date.parse(date))) throw bad("日期不合法");
-  if (typeof description !== "string" || !description.trim() || description.length > 200) throw bad("請填描述");
-  if (typeof note !== "string" || note.length > 500) throw bad("備註太長");
-  if (typeof pay_account !== "string" || !GUID.test(pay_account)) throw bad("付款科目不合法");
-  if (!Array.isArray(body.splits) || body.splits.length < 1 || body.splits.length > 30) throw bad("分錄數量不合法");
+  if (typeof date !== "string" || !DATE.test(date) || Number.isNaN(Date.parse(date))) throw bad("bad_date");
+  if (typeof description !== "string" || !description.trim() || description.length > 200) throw bad("bad_desc");
+  if (typeof note !== "string" || note.length > 500) throw bad("bad_note");
+  if (typeof pay_account !== "string" || !GUID.test(pay_account)) throw bad("bad_pay");
+  if (!Array.isArray(body.splits) || body.splits.length < 1 || body.splits.length > 30) throw bad("bad_splits");
   let total = 0;
   const splits: Split[] = body.splits.map((s: any) => {
     const memo = s?.memo ?? "";
-    if (typeof s?.account !== "string" || !GUID.test(s.account)) throw bad("請選支出科目");
-    if (!Number.isInteger(s.amount) || s.amount === 0 || Math.abs(s.amount) > 10_000_000) throw bad("金額不合法");
-    if (typeof memo !== "string" || memo.length > 200) throw bad("分錄備註太長");
+    if (typeof s?.account !== "string" || !GUID.test(s.account)) throw bad("bad_account");
+    if (!Number.isInteger(s.amount) || s.amount === 0 || Math.abs(s.amount) > 10_000_000) throw bad("bad_amount");
+    if (typeof memo !== "string" || memo.length > 200) throw bad("bad_memo");
     total += s.amount;
     return { account: s.account, amount: s.amount, memo };
   });
-  if (total <= 0) throw bad("總金額必須大於零");
+  if (total <= 0) throw bad("nonpositive_total");
   return { date, description: description.trim(), note: note.trim(), pay_account, splits };
 }
 
@@ -129,7 +130,7 @@ const entryOut = (r: any) => ({ ...r, splits: JSON.parse(r.splits) });
 async function handleApi(req: Request, env: Env, path: string): Promise<Response> {
   const db = env.DB;
   const method = req.method;
-  if (method !== "GET" && !sameOrigin(req)) throw new HttpError(403, "來源不符");
+  if (method !== "GET" && !sameOrigin(req)) throw new HttpError(403, "bad_origin");
 
   if (path === "/api/bootstrap" && method === "GET") {
     const cutoff = new Date(Date.now() - KEEP_SYNCED_DAYS * 86400e3).toISOString();
@@ -152,14 +153,14 @@ async function handleApi(req: Request, env: Env, path: string): Promise<Response
 
   if (path === "/api/meta" && method === "GET") {
     const row = await db.prepare("SELECT value FROM kv WHERE key = 'meta'").first<{ value: string }>();
-    if (!row) throw new HttpError(404, "桌機還沒上傳過科目資料");
+    if (!row) throw new HttpError(404, "no_meta");
     return new Response(row.value, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   }
 
   let m = path.match(/^\/api\/chunk\/([\d.]+)$/);
   if (m && method === "GET") {
     const row = await db.prepare("SELECT body FROM chunks WHERE key = ?").bind(m[1]).first<{ body: string }>();
-    if (!row) throw new HttpError(404, "沒有這一塊");
+    if (!row) throw new HttpError(404, "no_chunk");
     return new Response(row.body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   }
 
@@ -171,7 +172,7 @@ async function handleApi(req: Request, env: Env, path: string): Promise<Response
       const existing = await db.prepare("SELECT status FROM entries WHERE id = ?").bind(id).first<{ status: string }>();
       if (!existing) {
         const count = await db.prepare("SELECT count(*) AS n FROM entries WHERE status IN ('pending','syncing')").first<{ n: number }>();
-        if ((count?.n ?? 0) >= MAX_PENDING) throw new HttpError(429, "待入帳條目太多，請先讓桌機同步");
+        if ((count?.n ?? 0) >= MAX_PENDING) throw new HttpError(429, "too_many_pending");
       }
       const ts = now();
       const res = await db
@@ -184,7 +185,7 @@ async function handleApi(req: Request, env: Env, path: string): Promise<Response
         )
         .bind(id, e.date, e.description, e.note, e.pay_account, JSON.stringify(e.splits), ts)
         .run();
-      if (!res.meta.changes) throw new HttpError(409, "這筆已經在入帳中或已入帳，不能再修改");
+      if (!res.meta.changes) throw new HttpError(409, "already_synced");
       const row = await db.prepare("SELECT * FROM entries WHERE id = ?").bind(id).first();
       return json(entryOut(row));
     }
@@ -192,12 +193,12 @@ async function handleApi(req: Request, env: Env, path: string): Promise<Response
       const res = await db.prepare("DELETE FROM entries WHERE id = ? AND status IN ('pending', 'rejected')").bind(id).run();
       if (!res.meta.changes) {
         const row = await db.prepare("SELECT status FROM entries WHERE id = ?").bind(id).first();
-        if (row) throw new HttpError(409, "這筆已經在入帳中或已入帳，不能刪除");
+        if (row) throw new HttpError(409, "already_synced");
       }
       return json({ ok: true });
     }
   }
-  throw new HttpError(404, "沒有這個 API");
+  throw new HttpError(404, "not_found");
 }
 
 // ---- 同步端 API（只有桌機的 service token）------------------------------
@@ -223,7 +224,7 @@ async function handleSync(req: Request, env: Env, path: string): Promise<Respons
     if (method === "PUT") {
       const body = await readJson(req, 1_900_000);
       if (typeof body.hash !== "string" || body.hash.length > 64 || typeof body.body !== "string" || !body.body.startsWith("[")) {
-        throw new HttpError(400, "格式錯誤");
+        throw new HttpError(400, "bad_format");
       }
       await db
         .prepare("INSERT INTO chunks (key, hash, body, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(key) DO UPDATE SET hash = ?2, body = ?3, updated_at = ?4")
@@ -240,7 +241,7 @@ async function handleSync(req: Request, env: Env, path: string): Promise<Respons
   if (path === "/sync/meta" && method === "PUT") {
     const body = await readJson(req, 500_000);
     if (typeof body.hash !== "string" || !body.meta || !Array.isArray(body.meta.expense) || !Array.isArray(body.meta.pay)) {
-      throw new HttpError(400, "格式錯誤");
+      throw new HttpError(400, "bad_format");
     }
     await putKv(db, "meta", body.hash.slice(0, 64), JSON.stringify(body.meta));
     return json({ ok: true });
@@ -257,7 +258,7 @@ async function handleSync(req: Request, env: Env, path: string): Promise<Respons
 
   if (path === "/sync/ack" && method === "POST") {
     const body = await readJson(req, 500_000);
-    if (!Array.isArray(body.results)) throw new HttpError(400, "格式錯誤");
+    if (!Array.isArray(body.results)) throw new HttpError(400, "bad_format");
     const ts = now();
     const stmts = [];
     for (const r of body.results) {
@@ -265,7 +266,7 @@ async function handleSync(req: Request, env: Env, path: string): Promise<Respons
       if (r.ok === true && typeof r.tx_guid === "string" && GUID.test(r.tx_guid)) {
         stmts.push(db.prepare("UPDATE entries SET status = 'synced', tx_guid = ?, synced_at = ?, error = NULL WHERE id = ? AND status = 'syncing'").bind(r.tx_guid, ts, r.id));
       } else {
-        stmts.push(db.prepare("UPDATE entries SET status = 'rejected', error = ? WHERE id = ? AND status = 'syncing'").bind(String(r.error ?? "桌機拒收").slice(0, 300), r.id));
+        stmts.push(db.prepare("UPDATE entries SET status = 'rejected', error = ? WHERE id = ? AND status = 'syncing'").bind(String(r.error ?? "rejected").slice(0, 300), r.id));
       }
     }
     const cutoff = new Date(Date.now() - KEEP_SYNCED_DAYS * 86400e3).toISOString();
@@ -279,7 +280,7 @@ async function handleSync(req: Request, env: Env, path: string): Promise<Respons
     await putKv(db, "status", "", JSON.stringify({ ...body, received_at: now() }));
     return json({ ok: true });
   }
-  throw new HttpError(404, "沒有這個 API");
+  throw new HttpError(404, "not_found");
 }
 
 function putKv(db: D1Database, key: string, hash: string, value: string) {
@@ -296,14 +297,14 @@ async function route(req: Request, env: Env): Promise<Response> {
   const role = await authenticate(req, env);
 
   if (path.startsWith("/sync/")) {
-    if (role !== "sync") throw new HttpError(403, "沒有權限");
+    if (role !== "sync") throw new HttpError(403, "forbidden");
     return handleSync(req, env, path);
   }
-  if (role !== "user") throw new HttpError(403, "沒有權限");
+  if (role !== "user") throw new HttpError(403, "forbidden");
   if (path.startsWith("/api/")) return handleApi(req, env, path);
   // 登入過期時前端把整頁導到 /login，讓 Access 重新驗證後再回首頁
   if (path === "/login") return Response.redirect(url.origin + "/", 302);
-  if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "不支援");
+  if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "method_not_allowed");
   return env.ASSETS.fetch(req);
 }
 
@@ -317,7 +318,7 @@ export default {
         res = json({ error: e.message }, e.status);
       } else {
         console.error(e);
-        res = json({ error: "伺服器錯誤" }, 500);
+        res = json({ error: "server_error" }, 500);
       }
     }
     res = new Response(res.body, res);

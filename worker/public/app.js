@@ -11,6 +11,8 @@ const el = (tag, cls, text) => {
 };
 const money = (n, cur) => (cur ? cur + " " : "$") + Number(n).toLocaleString("en-US");
 const today = () => new Date().toLocaleDateString("sv");
+const t = i18n.t;
+const reasons = (list) => list.map(i18n.code).join(t("joinSep"));
 
 const state = {
   meta: null,          // {expense:[{g,n,sel}], pay:[{g,n}], default_pay}
@@ -83,7 +85,7 @@ async function api(method, path, body) {
   if (res.type === "opaqueredirect" || res.status === 401) {
     state.authExpired = true;
     renderBanner();
-    throw new AuthError("登入已過期");
+    throw new AuthError("unauthenticated");
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -199,7 +201,7 @@ async function flushOutbox() {
       if (!err.status) break;                       // 沒網路或登入過期：下次再送
       if (err.status === 409) {
         state.outbox = state.outbox.filter((x) => x.id !== e.id);
-        toast("修改沒有套用：這筆已經入帳了");
+        toast(t("toastEditLost"));
       } else {
         e.failed = err.message;                     // 留在手機上，讓使用者修正
       }
@@ -215,9 +217,9 @@ function pendingCount() {
 
 function ago(iso) {
   const mins = Math.max(0, (Date.now() - Date.parse(iso)) / 60000);
-  if (mins < 60) return Math.round(mins) + " 分鐘前";
-  if (mins < 60 * 48) return Math.round(mins / 60) + " 小時前";
-  return Math.round(mins / 1440) + " 天前";
+  if (mins < 60) return t("minsAgo", Math.round(mins));
+  if (mins < 60 * 48) return t("hoursAgo", Math.round(mins / 60));
+  return t("daysAgo", Math.round(mins / 1440));
 }
 
 function renderBanner() {
@@ -233,17 +235,17 @@ function renderBanner() {
   };
   const waiting = pendingCount();
   const st = state.status;
-  if (state.authExpired) add("登入已過期，記的帳會先留在手機上。", ["重新登入", "/login"]);
-  else if (state.offline) add("目前離線，記的帳會先留在手機上。");
-  if (state.outbox.length) add(state.outbox.length + " 筆還沒上傳到雲端。");
+  if (state.authExpired) add(t("bannerAuth"), [t("relogin"), "/login"]);
+  else if (state.offline) add(t("bannerOffline"));
+  if (state.outbox.length) add(t("bannerOutbox", state.outbox.length));
   if (!state.authExpired && !state.offline) {
-    if (!st) add("桌機還沒同步過。");
-    else if (!st.ok) add("桌機同步失敗（" + ago(st.at) + "）：" + (st.error || "未知錯誤"));
-    else if (waiting && st.skipped && st.skipped.length) add(waiting + " 筆待入帳，桌機暫時無法寫入：" + st.skipped.join("；"));
-    else if (waiting && Date.now() - Date.parse(st.at) > 7 * 86400e3) add(waiting + " 筆待入帳，桌機已經 " + ago(st.at).replace("前", "") + "沒開 GnuCash 了；下次開啟時會自動入帳。");
+    if (!st) add(t("bannerNeverSynced"));
+    else if (!st.ok) add(t("bannerSyncFailed", ago(st.at), st.error || t("unknownError")));
+    else if (waiting && st.skipped && st.skipped.length) add(t("bannerSkipped", waiting, reasons(st.skipped)));
+    else if (waiting && Date.now() - Date.parse(st.at) > 7 * 86400e3) add(t("bannerStale", waiting, t("days", Math.round((Date.now() - Date.parse(st.at)) / 86400e3))));
   }
   const rejected = state.entries.filter((e) => e.status === "rejected").length;
-  if (rejected) add(rejected + " 筆被桌機退回，請到「待入帳」修正。");
+  if (rejected) add(t("bannerRejected", rejected));
   const b = $("#banner");
   b.replaceChildren(...lines);
   b.hidden = !lines.length;
@@ -272,10 +274,10 @@ function renderBalances() {
     const pending = waiting.filter((e) => e.pay_account === p.g)
       .reduce((sum, e) => sum + e.splits.reduce((t, s) => t + s.amount, 0), 0);
     const row = el("div", "bal-row");
-    row.append(el("span", null, p.n.split(":").pop() + " 應有"), el("b", null, money(p.bal - pending)));
+    row.append(el("span", null, t("expected", p.n.split(":").pop())), el("b", null, money(p.bal - pending)));
     nodes.push(row);
-    const detail = "帳本 " + money(p.bal) + (pending ? " − 待入帳 " + money(pending) : "");
-    nodes.push(el("div", "muted", detail + (state.status ? "　·　帳本資料 " + ago(state.status.at) : "")));
+    const detail = t("balBook", money(p.bal)) + (pending ? t("balPending", money(pending)) : "");
+    nodes.push(el("div", "muted", detail + (state.status ? " · " + t("balAsOf", ago(state.status.at)) : "")));
   }
   box.replaceChildren(...nodes);
 }
@@ -296,10 +298,11 @@ function renderPay() {
 
 function addSplit(data) {
   const node = $("#split-tpl").content.firstElementChild.cloneNode(true);
+  i18n.applyStatic(node);
   const acct = node.querySelector(".acct");
   const setAcct = (g) => {
     acct.dataset.g = g || "";
-    acct.textContent = g ? state.acctName.get(g) || "（未知類別）" : "選類別";
+    acct.textContent = g ? state.acctName.get(g) || t("unknownCategory") : t("pickCategory");
     acct.classList.toggle("empty", !g);
   };
   node.setAcct = setAcct;
@@ -341,7 +344,7 @@ function resetForm(keepContext) {
   $("#splits").replaceChildren();
   addSplit();
   updateTotal();
-  $("#f-submit").textContent = "記下來";
+  $("#f-submit").textContent = t("save");
   $("#cancel-edit").hidden = true;
   $("#desc-suggest").hidden = true;
 }
@@ -355,19 +358,19 @@ function editEntry(e) {
   $("#splits").replaceChildren();
   e.splits.forEach(addSplit);
   updateTotal();
-  $("#f-submit").textContent = "儲存修改";
+  $("#f-submit").textContent = t("saveEdit");
   $("#cancel-edit").hidden = false;
   showTab("add");
 }
 
 async function submitEntry(ev) {
   ev.preventDefault();
-  if (!state.meta) return toast("還沒有科目資料，請先讓桌機同步一次");
+  if (!state.meta) return toast(t("toastNoMeta"));
   const splits = readSplits();
-  if (splits.some((s) => !s.account)) return toast("每一列都要選類別");
-  if (splits.some((s) => Number.isNaN(s.amount) || s.amount === 0)) return toast("金額請填整數");
+  if (splits.some((s) => !s.account)) return toast(t("toastNeedCategory"));
+  if (splits.some((s) => Number.isNaN(s.amount) || s.amount === 0)) return toast(t("toastBadAmount"));
   const total = splits.reduce((sum, s) => sum + s.amount, 0);
-  if (total <= 0) return toast("合計必須大於零");
+  if (total <= 0) return toast(t("toastTotal"));
   const entry = {
     id: state.editingId || crypto.randomUUID(),
     date: $("#f-date").value,
@@ -377,7 +380,7 @@ async function submitEntry(ev) {
     splits,
     created_at: new Date().toISOString(),
   };
-  if (!entry.date || !entry.description) return toast("請填日期和描述");
+  if (!entry.date || !entry.description) return toast(t("toastNeedFields"));
 
   // 先存在手機，再送出：沒訊號也不會掉
   state.outbox = [entry, ...state.outbox.filter((e) => e.id !== entry.id)];
@@ -386,7 +389,7 @@ async function submitEntry(ev) {
   for (const s of splits) counts[s.account] = (counts[s.account] || 0) + 1;
   localStorage.setItem("dcash.usage", JSON.stringify(counts));
   resetForm(true);
-  toast("已記下 " + money(total));
+  toast(t("toastSaved", money(total)));
   renderAll();
   try { await flushOutbox(); } catch { /* 留在 outbox */ }
   renderAll();
@@ -420,7 +423,7 @@ function suggestDesc() {
 let pickerCallback = null;
 
 function openPicker(cb) {
-  if (!state.meta) return toast("還沒有科目資料");
+  if (!state.meta) return toast(t("toastNoMeta"));
   pickerCallback = cb;
   $("#picker-q").value = "";
   renderPicker();
@@ -443,7 +446,7 @@ function renderPicker() {
   }
   const counts = { ...recentCounts(), ...usage() };
   const frequent = all.filter((a) => counts[a.g]).sort((a, b) => counts[b.g] - counts[a.g]).slice(0, 8);
-  if (frequent.length) list.append(el("li", "sep", "常用"), ...frequent.map(item), el("li", "sep", "全部"));
+  if (frequent.length) list.append(el("li", "sep", t("frequent")), ...frequent.map(item), el("li", "sep", t("all")));
   list.append(...all.map(item));
 }
 
@@ -482,8 +485,8 @@ function renderSearch() {
     years.set(r.d.slice(0, 4), (years.get(r.d.slice(0, 4)) || 0) + r.amt);
   }
   $("#q-summary").textContent = state.rows.length
-    ? hits.length.toLocaleString() + " 筆，合計 " + money(Math.round(total)) + (foreign ? "（另有 " + foreign + " 筆外幣未計入）" : "")
-    : "還沒有歷史資料，請先讓桌機同步一次。";
+    ? t("searchSummary", hits.length.toLocaleString(), money(Math.round(total))) + (foreign ? t("searchForeign", foreign) : "")
+    : t("noHistory");
   const yearBox = $("#q-years");
   yearBox.hidden = !tokens.length || years.size < 2;
   yearBox.querySelector("ul").replaceChildren(
@@ -493,9 +496,9 @@ function renderSearch() {
   list.replaceChildren(...hits.slice(0, state.shown).map((r) => {
     const li = el("li");
     const top = el("div", "item-top");
-    top.append(el("span", "desc", r.desc || "（無描述）"), el("span", "amt", money(r.amt, r.cur)));
+    top.append(el("span", "desc", r.desc || t("noDesc")), el("span", "amt", money(r.amt, r.cur)));
     const sub = el("div", "item-sub");
-    if (r.pending) sub.append(el("span", "tag warn", "待入帳"));
+    if (r.pending) sub.append(el("span", "tag warn", t("stPending")));
     sub.append([r.d, r.acct, r.memo, r.note].filter(Boolean).join(" · "));
     li.append(top, sub);
     return li;
@@ -505,25 +508,25 @@ function renderSearch() {
 
 // ---- 待入帳 -------------------------------------------------------------
 const STATUS_LABEL = {
-  local: ["尚未上傳", "warn"], pending: ["待入帳", "warn"], syncing: ["入帳中", ""],
-  rejected: ["被退回", "bad"], synced: ["已入帳", ""],
+  local: ["stLocal", "warn"], pending: ["stPending", "warn"], syncing: ["stSyncing", ""],
+  rejected: ["stRejected", "bad"], synced: ["stSynced", ""],
 };
 
 function renderInbox() {
   const st = state.status;
   const box = $("#sync-status");
-  if (!st) box.textContent = "桌機還沒同步過。";
+  if (!st) box.textContent = t("statusNever");
   else {
-    const parts = ["上次桌機同步：" + ago(st.at) + (st.host ? "（" + st.host + "）" : "")];
-    if (!st.ok) parts.push("失敗：" + (st.error || ""));
-    else if (st.skipped && st.skipped.length) parts.push("未寫入：" + st.skipped.join("；"));
-    else parts.push("入帳 " + (st.wrote || 0) + " 筆" + (st.rejected ? "、退回 " + st.rejected + " 筆" : ""));
-    box.textContent = parts.join("　");
+    const parts = [t("statusLast", ago(st.at)) + (st.host ? " (" + st.host + ")" : "")];
+    if (!st.ok) parts.push(t("statusFailed", st.error || ""));
+    else if (st.skipped && st.skipped.length) parts.push(t("statusSkipped", reasons(st.skipped)));
+    else parts.push(t("statusWrote", st.wrote || 0) + (st.rejected ? t("statusRejected", st.rejected) : ""));
+    box.textContent = parts.join(" · ");
   }
 
   const items = allInbox();
   const list = $("#inbox-list");
-  if (!items.length) return list.replaceChildren(el("li", "muted", "沒有待入帳的條目。"));
+  if (!items.length) return list.replaceChildren(el("li", "muted", t("inboxEmpty")));
   list.replaceChildren(...items.map((e) => {
     const li = el("li", e.status === "synced" ? "done" : "");
     const total = e.splits.reduce((sum, s) => sum + s.amount, 0);
@@ -531,19 +534,19 @@ function renderInbox() {
     top.append(el("span", "desc", e.description), el("span", "amt", money(total)));
     const sub = el("div", "item-sub");
     const [label, cls] = STATUS_LABEL[e.status] || [e.status, ""];
-    sub.append(el("span", "tag " + cls, label));
+    sub.append(el("span", "tag " + cls, STATUS_LABEL[e.status] ? t(label) : label));
     sub.append([e.date, state.acctName.get(e.pay_account),
-      e.splits.map((s) => (state.acctName.get(s.account) || "?") + " " + money(s.amount) + (s.memo ? "（" + s.memo + "）" : "")).join("、"),
+      e.splits.map((s) => (state.acctName.get(s.account) || "?") + " " + money(s.amount) + (s.memo ? " (" + s.memo + ")" : "")).join(t("listSep")),
       e.note].filter(Boolean).join(" · "));
     li.append(top, sub);
     const problem = e.error || e.failed;
-    if (problem) li.append(el("div", "item-sub", "原因：" + problem));
+    if (problem) li.append(el("div", "item-sub", t("reason", i18n.code(problem))));
     if (["local", "pending", "rejected"].includes(e.status)) {
       const actions = el("div", "item-actions");
-      const edit = el("button", null, "修改");
+      const edit = el("button", null, t("edit"));
       edit.type = "button";
       edit.addEventListener("click", () => editEntry(e));
-      const del = el("button", "ghost", "刪除");
+      const del = el("button", "ghost", t("del"));
       del.type = "button";
       del.addEventListener("click", () => removeEntry(e, del));
       actions.append(edit, del);
@@ -556,7 +559,7 @@ function renderInbox() {
 async function removeEntry(e, button) {
   if (button.dataset.armed !== "1") {      // 點兩下才刪，避免誤觸
     button.dataset.armed = "1";
-    button.textContent = "再點一次確認刪除";
+    button.textContent = t("delConfirm");
     return;
   }
   const wasLocal = state.outbox.some((x) => x.id === e.id);
@@ -566,7 +569,7 @@ async function removeEntry(e, button) {
     if (!wasLocal || state.entries.some((x) => x.id === e.id)) await api("DELETE", "/api/entries/" + e.id);
     state.entries = state.entries.filter((x) => x.id !== e.id);
   } catch (err) {
-    toast(err.status === 409 ? "這筆已經入帳，請到 GnuCash 修改" : "刪除失敗：" + err.message);
+    toast(err.status === 409 ? t("toastAlreadySynced") : t("toastDeleteFailed", i18n.code(err.message)));
   }
   renderAll();
 }
@@ -586,8 +589,21 @@ function renderAll() {
   if (!$("#tab-inbox").hidden) renderInbox();
 }
 
+function applyLanguage() {
+  i18n.applyStatic();
+  $("#lang-toggle").textContent = t("switchTo");
+  $("#f-submit").textContent = t(state.editingId ? "saveEdit" : "save");
+  for (const n of document.querySelectorAll("#splits .split")) {
+    i18n.applyStatic(n);
+    n.setAcct(n.querySelector(".acct").dataset.g);
+  }
+  renderAll();
+}
+
 async function main() {
   loadOutbox();
+  i18n.applyStatic();
+  $("#lang-toggle").textContent = t("switchTo");
   $("#f-date").value = today();
   for (const b of document.querySelectorAll("nav button")) b.addEventListener("click", () => showTab(b.dataset.tab));
   $("#entry-form").addEventListener("submit", submitEntry);
@@ -601,6 +617,7 @@ async function main() {
   $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { state.shown = 100; renderSearch(); }, 120); });
   $("#q-range").addEventListener("change", () => { state.shown = 100; renderSearch(); });
   $("#q-more").addEventListener("click", () => { state.shown += 200; renderSearch(); });
+  $("#lang-toggle").addEventListener("click", () => { i18n.toggle(); applyLanguage(); });
   addEventListener("online", () => refresh().catch(() => {}));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh().catch(() => {}); });
 

@@ -114,21 +114,21 @@ class RoundTrip(unittest.TestCase):
     def test_3_validation_rejects_bad_entries(self):
         meta = self.meta()
         cases = {
-            "付款科目不在白名單": {"pay_account": "0" * 32},
-            "日期在未來": {"date": (dt.date.today() + dt.timedelta(days=5)).isoformat()},
-            "描述不合法": {"description": " "},
+            "pay_not_allowed": {"pay_account": "0" * 32},
+            "future_date": {"date": (dt.date.today() + dt.timedelta(days=5)).isoformat()},
+            "bad_desc": {"description": " "},
         }
         for expected, change in cases.items():
             self.assertEqual(sync_main.validate_entry({**self.entry(meta), **change}, meta, CFG), expected)
         entry = self.entry(meta)
         entry["splits"][0]["account"] = meta["default_pay"]          # 不能記到資產科目
-        self.assertEqual(sync_main.validate_entry(entry, meta, CFG), "支出科目不可用")
+        self.assertEqual(sync_main.validate_entry(entry, meta, CFG), "account_not_allowed")
         entry = self.entry(meta)
         entry["splits"][0]["amount"] = 10 ** 7
-        self.assertIn("金額超過上限", sync_main.validate_entry(entry, meta, CFG))
+        self.assertEqual(sync_main.validate_entry(entry, meta, CFG), "over_limit:200000")
         entry = self.entry(meta)
         entry["splits"] = [{"account": entry["splits"][0]["account"], "amount": -5, "memo": ""}]
-        self.assertEqual(sync_main.validate_entry(entry, meta, CFG), "總金額必須大於零")
+        self.assertEqual(sync_main.validate_entry(entry, meta, CFG), "nonpositive_total")
 
     def test_4_locked_book_is_refused(self):
         import sqlite3

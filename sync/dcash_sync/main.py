@@ -22,70 +22,99 @@ GUID_RE = re.compile(r"^[0-9a-f]{32}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
+# 送上雲端的原因一律用「代碼」或「代碼:參數」，由網頁依語言顯示；這裡的文字只用在桌機的紀錄與通知
+REASONS = {
+    "locked": "帳本正被 GnuCash 開啟",
+    "journal": "帳本有寫入中的暫存檔",
+    "recent": "帳本 %s 秒前才變動，等雲端硬碟同步靜止",
+    "conflict": "雲端硬碟出現衝突副本：%s",
+    "bad_id": "id 格式不對",
+    "bad_date": "日期格式不對",
+    "future_date": "日期在未來",
+    "too_old": "日期太久以前",
+    "bad_desc": "描述不合法",
+    "bad_note": "備註不合法",
+    "pay_not_allowed": "付款科目不在白名單",
+    "bad_splits": "分錄數量不合法",
+    "account_not_allowed": "支出科目不可用",
+    "bad_amount": "金額必須是非零整數",
+    "over_limit": "金額超過上限 %s",
+    "bad_memo": "分錄備註不合法",
+    "nonpositive_total": "總金額必須大於零",
+    "malformed": "資料格式錯誤",
+}
+
+
+def describe(code: str) -> str:
+    key, _, arg = str(code).partition(":")
+    text = REASONS.get(key, str(code))
+    return text % arg if "%s" in text else text
+
+
 def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
 
 
 # ---- 寫入前的安全檢查 ---------------------------------------------------
 def preflight(cfg: dict, reader: BookReader) -> list:
-    """回傳「現在不能寫入」的原因；空清單代表可以寫。"""
+    """回傳「現在不能寫入」的原因代碼；空清單代表可以寫。"""
     reasons = []
     book = Path(cfg["book"])
     if reader.is_locked():
-        reasons.append("帳本正被 GnuCash 開啟")
+        reasons.append("locked")
     for suffix in ("-journal", "-wal"):
         if Path(str(book) + suffix).exists():
-            reasons.append("帳本有寫入中的暫存檔（%s）" % suffix)
+            reasons.append("journal")
     idle = time.time() - book.stat().st_mtime
     if idle < cfg["quiet_seconds"]:
-        reasons.append("帳本 %d 秒前才變動，等雲端硬碟同步靜止" % idle)
+        reasons.append("recent:%d" % idle)
     conflicts = [p.name for p in book.parent.iterdir()
                  if "conflict" in p.name.lower() and book.stem.lower() in p.name.lower()]
     if conflicts:
-        reasons.append("雲端硬碟出現衝突副本：%s" % ", ".join(conflicts[:3]))
+        reasons.append("conflict:%s" % ", ".join(conflicts[:3]))
     return reasons
 
 
 def validate_entry(e: dict, meta: dict, cfg: dict) -> str:
-    """雲端資料不可信，入帳前在桌機端再驗一次。回傳錯誤訊息或空字串。"""
+    """雲端資料不可信，入帳前在桌機端再驗一次。回傳原因代碼或空字串。"""
     try:
         if not re.match(r"^[0-9a-f-]{36}$", str(e.get("id", ""))):
-            return "id 格式不對"
+            return "bad_id"
         if not DATE_RE.match(str(e.get("date", ""))):
-            return "日期格式不對"
+            return "bad_date"
         date = dt.date.fromisoformat(e["date"])
         today = dt.date.today()
         if date > today + dt.timedelta(days=1):
-            return "日期在未來"
+            return "future_date"
         if (today - date).days > cfg["max_entry_age_days"]:
-            return "日期太久以前"
+            return "too_old"
         desc = e.get("description")
         if not isinstance(desc, str) or not desc.strip() or len(desc) > 200:
-            return "描述不合法"
+            return "bad_desc"
         if not isinstance(e.get("note", ""), str) or len(e.get("note", "")) > 500:
-            return "備註不合法"
+            return "bad_note"
         if e.get("pay_account") not in {p["g"] for p in meta["pay"]}:
-            return "付款科目不在白名單"
+            return "pay_not_allowed"
         allowed = {a["g"] for a in meta["expense"] if a["sel"]}
         splits = e.get("splits")
         if not isinstance(splits, list) or not 1 <= len(splits) <= 30:
-            return "分錄數量不合法"
+            return "bad_splits"
         total = 0
         for s in splits:
             if s.get("account") not in allowed:
-                return "支出科目不可用"
+                return "account_not_allowed"
             amount = s.get("amount")
             if isinstance(amount, bool) or not isinstance(amount, int) or amount == 0:
-                return "金額必須是非零整數"
+                return "bad_amount"
             if abs(amount) > cfg["max_amount"]:
-                return "金額超過上限 %d" % cfg["max_amount"]
+                return "over_limit:%d" % cfg["max_amount"]
             if not isinstance(s.get("memo", ""), str) or len(s.get("memo", "")) > 200:
-                return "分錄備註不合法"
+                return "bad_memo"
             total += amount
         if total <= 0:
-            return "總金額必須大於零"
-    except (TypeError, ValueError, AttributeError) as err:
-        return "資料格式錯誤：%s" % err
+            return "nonpositive_total"
+    except (TypeError, ValueError, AttributeError):
+        return "malformed"
     return ""
 
 
@@ -221,9 +250,10 @@ def run(cfg: dict, write: bool = True) -> int:
             reasons = preflight(cfg, reader)
             if reasons:
                 report["skipped"] = reasons
-                log("有 %d 筆待入帳，但現在不能寫入：%s" % (pending, "；".join(reasons)))
-                notify(cfg, state, "skip:" + reasons[0],
-                       "%d 筆隨手記尚未入帳：%s" % (pending, reasons[0]))
+                texts = [describe(r) for r in reasons]
+                log("有 %d 筆待入帳，但現在不能寫入：%s" % (pending, "；".join(texts)))
+                notify(cfg, state, "skip:" + reasons[0].partition(":")[0],
+                       "%d 筆隨手記尚未入帳：%s" % (pending, texts[0]))
             else:
                 ensure_schema_accepted(cfg, reader, meta, state)
                 reader.close()
@@ -340,7 +370,7 @@ def main(argv=None) -> int:
         elif cmd == "check":
             reasons = preflight(cfg, reader)
             print("結構簽章：", reader.schema_signature())
-            print("可以寫入" if not reasons else "不能寫入：" + "；".join(reasons))
+            print("可以寫入" if not reasons else "不能寫入：" + "；".join(map(describe, reasons)))
         elif cmd == "selftest":
             selftest(cfg, reader.build_meta(cfg))
             print("自我檢測通過：", reader.schema_signature())
