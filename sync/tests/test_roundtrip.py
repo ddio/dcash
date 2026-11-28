@@ -6,6 +6,7 @@
 import datetime as dt
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -20,18 +21,9 @@ CFG = {"currency": "TWD", "pay_accounts": [], "default_pay_account": None,
        "balance_accounts": None, "max_amount": 200000, "max_entry_age_days": 400}
 
 
-def make_book(path):
+def _add_accounts(book):
     import gnucash
-    from gnucash import Account, Session
-    uri = "sqlite3://" + path
-    # 先建空帳本再重新開啟：SQL 後端只有在一般模式開啟後，逐筆 CommitEdit 才會落盤
-    session = Session(uri, gnucash.SessionOpenMode.SESSION_NEW_STORE)
-    session.save()
-    session.end()
-    session.destroy()
-
-    session = Session(uri, gnucash.SessionOpenMode.SESSION_NORMAL_OPEN)
-    book = session.book
+    from gnucash import Account
     twd = book.get_table().lookup("CURRENCY", "TWD")
 
     def add(parent, name, kind, placeholder=False):
@@ -51,8 +43,64 @@ def make_book(path):
     expense = add(root, "支出", gnucash.ACCT_TYPE_EXPENSE, placeholder=True)
     add(expense, "飲食", gnucash.ACCT_TYPE_EXPENSE)
     add(expense, "交通", gnucash.ACCT_TYPE_EXPENSE)
-    session.end()
-    session.destroy()
+
+
+def _account_count(path):
+    if not os.path.exists(path):
+        return 0
+    con = sqlite3.connect(path)
+    try:
+        return con.execute("SELECT COUNT(*) FROM accounts WHERE account_type <> 'ROOT'").fetchone()[0]
+    except sqlite3.Error:
+        return 0
+    finally:
+        con.close()
+
+
+def make_book(path):
+    """用 bindings 建一本有 5 個科目的測試帳本。
+
+    建新帳本的寫法在 GnuCash 4.8 與 5.x 不相容，所以兩種都試，以 SQL 讀得到科目為準：
+    - 5.x：在新帳本的工作階段裡建好科目，再整本存一次。
+    - 4.8：先存空帳本，重新開啟後逐筆 CommitEdit。
+    （正式的寫入路徑只對既有帳本做 CommitEdit，兩個版本行為相同。）
+    """
+    import gnucash
+    from gnucash import Session
+    uri = "sqlite3://" + path
+    modes = gnucash.SessionOpenMode
+
+    def at_once():
+        session = Session(uri, modes.SESSION_NEW_STORE)
+        try:
+            _add_accounts(session.book)
+            session.save()
+        finally:
+            session.end()
+            session.destroy()
+
+    def reopen():
+        session = Session(uri, modes.SESSION_NEW_STORE)
+        session.save()
+        session.end()
+        session.destroy()
+        session = Session(uri, modes.SESSION_NORMAL_OPEN)
+        try:
+            _add_accounts(session.book)
+        finally:
+            session.end()
+            session.destroy()
+
+    for build in (at_once, reopen):
+        if os.path.exists(path):
+            os.remove(path)
+        try:
+            build()
+        except gnucash.GnuCashBackendException:
+            pass
+        if _account_count(path) == 5:
+            return
+    raise RuntimeError("cannot build a test book with this GnuCash version")
 
 
 class RoundTrip(unittest.TestCase):
