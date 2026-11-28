@@ -359,7 +359,13 @@ def main(argv=None) -> int:
         cfg["quiet_seconds"] = 0
 
     if cmd in ("run", "snapshot"):
-        return run(cfg, write=(cmd == "run"))
+        # 同一時間只跑一個同步：關掉 GnuCash 後馬上再開，「關閉後」和「開啟前」會撞在一起。
+        # 後到的等前一個做完；程序結束時作業系統會自動釋放鎖。
+        import fcntl
+        config.state_dir().mkdir(parents=True, exist_ok=True)
+        with open(config.state_dir() / "sync.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            return run(cfg, write=(cmd == "run"))
 
     reader = BookReader(cfg["book"])
     try:
