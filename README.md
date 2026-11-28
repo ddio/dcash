@@ -3,9 +3,9 @@
 > A phone-friendly companion for [GnuCash](https://gnucash.org/) books stored as SQLite.
 > Jot down cash expenses (with splits) and search your expense history from a mobile web page;
 > a small desktop script writes the entries back into the book through the official Python bindings.
-> Runs on Cloudflare's free tier behind email one-time-PIN login. Documentation is in Traditional Chinese.
+> Runs on Cloudflare's free tier behind email one-time-PIN login. This README is in Mandarin; see the [English landing page](https://dcash.ddio.io/en/).
 
-介紹頁（中文／English）：<https://dcash.ddio.io/>
+介紹頁：[華語](https://dcash.ddio.io/)｜[English](https://dcash.ddio.io/en/)
 
 GnuCash 只有桌面版，現金花費很容易忘記記。dcash 讓你：
 
@@ -13,7 +13,7 @@ GnuCash 只有桌面版，現金花費很容易忘記記。dcash 讓你：
 - 用關鍵字查歷史支出：某類花了多少、某樣東西以前買多少錢。
 - 看現金錢包「應該剩多少」，隨時和實體錢包對帳。
 - 沒訊號也能記、也能查，恢復連線後自動補送。
-- 介面有中文與英文：網頁依瀏覽器語言、桌機依作業系統語系自動切換，也可以手動指定。
+- 介面有華語與英語：網頁依瀏覽器語言、桌機依作業系統語系自動切換，也可以手動指定。
 
 它不是線上版 GnuCash。帳本仍是唯一的正本，只在你的電腦上被寫入；
 雲端只放「待入帳的條目」和「查詢用的支出快照」，隨時可以砍掉重建。
@@ -180,6 +180,9 @@ cp .dev.vars.example .dev.vars
 npm run db:local
 npm run dev            # http://127.0.0.1:8787，DEV_IDENTITY 只在 localhost 生效
 ```
+
+介紹頁的原稿是 `tools/landing.src.html`（華語和英語寫在一起），改完執行 `python3 tools/build_landing.py`
+產生 `docs/index.html` 和 `docs/en/index.html`。
 
 `tools/make_demo_book.py <路徑> [zh|en]` 會建一本虛構的示範帳本（介紹頁的截圖就是用它拍的）。
 `zh` 是台幣與台灣的日常店家；`en` 是美元與歐美常見的店家，設定檔要加 `"currency": "USD"`。

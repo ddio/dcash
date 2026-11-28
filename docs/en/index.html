@@ -1,0 +1,344 @@
+<!doctype html>
+<!-- 由 tools/build_landing.py 產生，請改 tools/landing.src.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dcash — phone entry and search for GnuCash</title>
+<meta name="description" content="Record cash spending on your phone and find it in GnuCash the next time you open it. Open source and free; your data stays in your own Cloudflare account.">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="canonical" href="https://dcash.ddio.io/en/">
+<link rel="alternate" hreflang="zh-Hant" href="https://dcash.ddio.io/">
+<link rel="alternate" hreflang="en" href="https://dcash.ddio.io/en/">
+<link rel="alternate" hreflang="x-default" href="https://dcash.ddio.io/en/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="dcash">
+<meta property="og:url" content="https://dcash.ddio.io/en/">
+<meta property="og:title" content="dcash — phone entry and search for GnuCash">
+<meta property="og:description" content="Record cash spending on your phone and find it in GnuCash the next time you open it. Open source and free; your data stays in your own Cloudflare account.">
+<meta property="og:image" content="https://dcash.ddio.io/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The dcash entry screen on a phone">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://dcash.ddio.io/img/og.png">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "dcash",
+  "description": "Record cash spending on your phone and find it in GnuCash the next time you open it. Open source and free; your data stays in your own Cloudflare account.",
+  "url": "https://dcash.ddio.io/en/",
+  "image": "https://dcash.ddio.io/img/og.png",
+  "applicationCategory": "FinanceApplication",
+  "operatingSystem": "Linux, Android, iOS (web app)",
+  "inLanguage": "en",
+  "license": "https://opensource.org/licenses/MIT",
+  "codeRepository": "https://github.com/ddio/dcash",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+</script>
+<style>
+:root {
+  --bg: #f6f5f1; --card: #fff; --text: #1c1f1e; --muted: #5d6562; --line: #dedcd5;
+  --accent: #1f6f5c; --accent-soft: #e3efea; --radius: 14px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 17px/1.65 system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+a { color: var(--accent); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+header.top { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: var(--text); text-decoration: none; }
+.brand img { width: 30px; height: 30px; }
+.top nav { display: flex; gap: 14px; align-items: center; font-size: 15px; }
+a.lang { font-size: 14px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--text); text-decoration: none; }
+#hint { background: var(--accent-soft); font-size: 15px; padding: 9px 20px; display: flex; gap: 14px; justify-content: center; align-items: center; }
+#hint[hidden] { display: none; }
+#hint button { font: inherit; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px 6px; }
+
+h1 { font-size: clamp(32px, 5.4vw, 52px); line-height: 1.15; margin: 0 0 18px; letter-spacing: -0.01em; }
+h2 { font-size: clamp(25px, 3.6vw, 34px); line-height: 1.25; margin: 0 0 14px; }
+h3 { font-size: 21px; margin: 0 0 6px; }
+p { margin: 0 0 14px; }
+.lead { font-size: 20px; color: var(--muted); max-width: 34em; }
+section { padding: 64px 0; }
+section.alt { background: var(--card); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.eyebrow { color: var(--accent); font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 8px; }
+
+.hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center; padding: 40px 0 72px; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+.btn { display: inline-block; padding: 12px 22px; border-radius: 99px; font-weight: 600; text-decoration: none; border: 1px solid var(--accent); }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.ghost { color: var(--accent); background: transparent; }
+
+.phone { width: min(290px, 78vw); margin: 0 auto; border: 9px solid #1c1f1e; border-radius: 38px; overflow: hidden; background: var(--bg); box-shadow: 0 24px 60px rgb(0 0 0 / .18); }
+.phone img { display: block; width: 100%; height: auto; }
+
+.pains { list-style: none; padding: 0; margin: 22px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.pains li { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
+
+.feature { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; padding: 36px 0; }
+.feature:nth-of-type(even) .shot { order: -1; }
+.feature .num { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 700; border-radius: 99px; padding: 2px 12px; font-size: 14px; margin-bottom: 10px; }
+.walletshot { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: 0 12px 34px rgb(0 0 0 / .1); max-width: 390px; margin: 0 auto; }
+.walletshot img { display: block; width: 100%; height: auto; }
+
+.steps { counter-reset: step; list-style: none; padding: 0; margin: 26px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.steps li { counter-increment: step; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; margin-bottom: 12px; }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 22px; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; }
+.box h3 { font-size: 17px; }
+.box ul { margin: 8px 0 0; padding-left: 20px; }
+.box.no { background: transparent; }
+
+.say { background: #1c1f1e; color: #f1f3f1; border-radius: var(--radius); padding: 18px 22px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 15.5px; margin: 18px 0; overflow-wrap: anywhere; }
+
+details { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 10px; }
+summary { font-weight: 600; cursor: pointer; }
+details p { margin: 10px 0 0; color: var(--muted); }
+
+footer { padding: 34px 0 54px; color: var(--muted); font-size: 15px; display: flex; gap: 18px; flex-wrap: wrap; justify-content: space-between; }
+
+@media (max-width: 760px) {
+  body { font-size: 16px; }
+  .hero, .feature, .cols { grid-template-columns: 1fr; gap: 28px; }
+  .feature:nth-of-type(even) .shot { order: 0; }
+  .pains, .steps { grid-template-columns: 1fr; }
+  section { padding: 46px 0; }
+  .top nav a:not(.lang) { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="hint" hidden><a href="/" lang="zh-Hant">這個頁面有華語版 →</a><button type="button" aria-label="Dismiss">✕</button></div>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/en/"><img src="../img/icon.svg" alt="">dcash</a>
+    <nav>
+      <a href="https://github.com/ddio/dcash">GitHub</a>
+      <a class="lang" href="/" lang="zh-Hant" hreflang="zh-Hant">華語</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Jot it down on your phone. Find it in GnuCash.</h1>
+      <p class="lead">
+        
+        Record cash spending the moment it happens. Next time you open GnuCash on your desktop, it's already in your book.
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/ddio/dcash">GitHub</a>
+        <a class="btn ghost" href="#install">Install guide</a>
+      </div>
+    </div>
+    <div class="phone">
+      <img src="../img/add-en.png" width="780" height="1560" alt="Entry screen: one purchase split across Groceries and Household">
+    </div>
+  </div>
+</div>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>GnuCash is great. It also never leaves your desk.</h2>
+    <ul class="pains">
+      <li>You pay cash, forget, and the month doesn't add up.</li>
+      <li>"What did this cost last time?" has to wait until you're home.</li>
+      <li>Your wallet and your books never quite agree.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="feature">
+      <div>
+        <span class="num">Add</span>
+        <h2>Ten seconds per entry</h2>
+        <p>
+          
+          Date, description, amount, category. Split one receipt across categories, just like in GnuCash. Works offline.
+        </p>
+      </div>
+      <div class="shot phone">
+        <img loading="lazy" src="../img/inbox-en.png" width="780" height="1560" alt="Inbox: an entry waiting to be written into the book">
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <span class="num">Search</span>
+        <h2>Type a word, get the answer</h2>
+        <p>
+          
+          Type a keyword and see every match, with totals by year. Your history lives on the phone, so it's instant and works offline.
+        </p>
+      </div>
+      <div class="shot phone">
+        <img loading="lazy" src="../img/search-en.png" width="780" height="1560" alt="Search screen: results for “household” with totals by year and folded line items">
+      </div>
+    </div>
+
+    <div class="feature">
+      <div>
+        <span class="num">Reconcile</span>
+        <h2>What your wallet should hold</h2>
+        <p>
+          
+          The top of the screen shows what your wallet should hold: the book balance minus what you haven't synced yet. Count your cash and you know if you missed something.
+        </p>
+      </div>
+      <div class="shot walletshot">
+        <img loading="lazy" src="../img/wallet-en.png" width="780" height="176" alt="Expected wallet amount: book balance minus pending entries">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="eyebrow">How it works</div>
+    <h2>Your book is only ever written on your own computer.</h2>
+    <ol class="steps">
+      <li>Entries from your phone wait in your own Cloudflare account.</li>
+      <li>When you open GnuCash, a small desktop script backs up the book, then writes them in through GnuCash's official API.</li>
+      <li>When you close GnuCash, your phone gets the updated history.</li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Data and safety</div>
+    <h2>Your data stays yours. Only what's needed is uploaded.</h2>
+    <p class="lead">
+      
+      Everything runs in your own free Cloudflare account, behind email one-time codes that only your address can receive.
+    </p>
+    <div class="cols">
+      <div class="box">
+        <h3>Uploaded</h3>
+        <ul>
+          <li>Date, description, notes, category and amount of expenses</li>
+          <li>The balance of your cash wallet</li>
+        </ul>
+      </div>
+      <div class="box no">
+        <h3>Stays on your computer</h3>
+        <ul>
+          <li>Income and investments</li>
+          <li>Bank or other asset balances</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:18px">
+      
+      Every write is preceded by a backup. Entries written by dcash are tagged, so you can always find or remove them.
+    </p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="eyebrow">Who it's for</div>
+    <div class="cols">
+      <div class="box">
+        <h3>A good fit if</h3>
+        <p>
+          
+          you run GnuCash on Linux, keep your book as SQLite, and don't mind half an hour of one-time setup.
+        </p>
+      </div>
+      <div class="box no">
+        <h3>Not yet for</h3>
+        <p>
+          
+          Windows, Flatpak GnuCash, XML books, or recording income and foreign currency. macOS should be possible through the MacPorts Python bindings, but nobody has tested it yet. Help verifying it is welcome.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="eyebrow">Install</div>
+    <h2>Let your AI agent do it.</h2>
+    <p>
+      
+      Create a Cloudflare account and an API token, then tell your agent:
+    </p>
+    <div class="say">
+      
+      Install dcash for me by following docs/agent-install.md.
+    </div>
+    <p>
+      <a href="https://github.com/ddio/dcash/blob/main/docs/agent-install.md">Agent install guide</a>
+      ·
+      
+      Prefer doing it by hand? <a href="https://github.com/ddio/dcash#部署">The README has every step</a> (in Mandarin).
+    </p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>FAQ</h2>
+    <details>
+      <summary>Is this GnuCash online?</summary>
+      <p>No. It only records expenses and searches history.</p>
+    </details>
+    <details>
+      <summary>Does it cost anything?</summary>
+      <p>The software is free (MIT) and Cloudflare's free plan is enough for personal use.</p>
+    </details>
+    <details>
+      <summary>What if GnuCash is open?</summary>
+      <p>It waits until you close it. It never writes while GnuCash has the book open.</p>
+    </details>
+    <details>
+      <summary>Will a GnuCash upgrade break it?</summary>
+      <p>Writes go through the official API. On an unfamiliar version it tests itself on a copy first and leaves your book alone if that fails.</p>
+    </details>
+    <details>
+      <summary>How do I stop using it?</summary>
+      <p>Delete the Cloudflare resources. What's already in your book stays as ordinary transactions.</p>
+    </details>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <span><a href="https://github.com/ddio/dcash">GitHub</a> · MIT License</span>
+    <span>Screenshots show made-up demo data.</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var pageIsZh = false, first = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+  var hint = document.getElementById("hint");
+  if (/^zh\b/i.test(first) === pageIsZh) return;
+  try { if (localStorage.getItem("dcash.langHint") === "x") return; } catch (e) {}
+  hint.hidden = false;
+  hint.querySelector("button").addEventListener("click", function () {
+    hint.hidden = true;
+    try { localStorage.setItem("dcash.langHint", "x"); } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>

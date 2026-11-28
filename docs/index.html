@@ -1,12 +1,16 @@
 <!doctype html>
-<html lang="zh-Hant" data-lang="zh">
+<!-- 由 tools/build_landing.py 產生，請改 tools/landing.src.html -->
+<html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dcash — GnuCash 的手機隨手記 · Phone entry for GnuCash</title>
-<meta name="description" content="Record cash spending on your phone and find it in GnuCash. Open source, runs in your own Cloudflare account. 用手機隨手記帳，回到電腦打開 GnuCash 就在帳本裡。">
+<title>dcash：GnuCash 的手機隨手記</title>
+<meta name="description" content="在外面花的現金，當下用手機記下來；回到電腦打開 GnuCash，它已經在帳本裡了。開源、免費，資料放在你自己的 Cloudflare 帳號。">
 <meta name="theme-color" content="#1f6f5c">
 <link rel="canonical" href="https://dcash.ddio.io/">
+<link rel="alternate" hreflang="zh-Hant" href="https://dcash.ddio.io/">
+<link rel="alternate" hreflang="en" href="https://dcash.ddio.io/en/">
+<link rel="alternate" hreflang="x-default" href="https://dcash.ddio.io/en/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="dcash">
 <meta property="og:url" content="https://dcash.ddio.io/">
@@ -15,31 +19,32 @@
 <meta property="og:image" content="https://dcash.ddio.io/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="dcash：GnuCash 的手機隨手記，手機記帳畫面">
+<meta property="og:image:alt" content="dcash 的手機記帳畫面">
 <meta property="og:locale" content="zh_TW">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="dcash — phone entry for GnuCash">
-<meta name="twitter:description" content="Record cash spending on your phone and find it in GnuCash. Open source, runs in your own Cloudflare account.">
 <meta name="twitter:image" content="https://dcash.ddio.io/img/og.png">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "dcash",
-  "alternateName": "GnuCash 的手機隨手記",
-  "description": "A phone-friendly companion for GnuCash books stored as SQLite: record cash expenses with splits, search expense history and reconcile your wallet. Entries are written back into the book on your own computer.",
+  "description": "在外面花的現金，當下用手機記下來；回到電腦打開 GnuCash，它已經在帳本裡了。開源、免費，資料放在你自己的 Cloudflare 帳號。",
   "url": "https://dcash.ddio.io/",
   "image": "https://dcash.ddio.io/img/og.png",
   "applicationCategory": "FinanceApplication",
   "operatingSystem": "Linux, Android, iOS (web app)",
-  "inLanguage": ["zh-Hant", "en"],
+  "inLanguage": "zh-Hant",
   "license": "https://opensource.org/licenses/MIT",
   "codeRepository": "https://github.com/ddio/dcash",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
 }
 </script>
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <style>
 :root {
   --bg: #f6f5f1; --card: #fff; --text: #1c1f1e; --muted: #5d6562; --line: #dedcd5;
@@ -51,14 +56,16 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 17px/1.65 system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
 }
-html[data-lang="zh"] .en, html[data-lang="en"] .zh { display: none !important; }
 a { color: var(--accent); }
 .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
 header.top { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: var(--text); text-decoration: none; }
 .brand img { width: 30px; height: 30px; }
 .top nav { display: flex; gap: 14px; align-items: center; font-size: 15px; }
-button.lang { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; }
+a.lang { font-size: 14px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--text); text-decoration: none; }
+#hint { background: var(--accent-soft); font-size: 15px; padding: 9px 20px; display: flex; gap: 14px; justify-content: center; align-items: center; }
+#hint[hidden] { display: none; }
+#hint button { font: inherit; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px 6px; }
 
 h1 { font-size: clamp(32px, 5.4vw, 52px); line-height: 1.15; margin: 0 0 18px; letter-spacing: -0.01em; }
 h2 { font-size: clamp(25px, 3.6vw, 34px); line-height: 1.25; margin: 0 0 14px; }
@@ -111,46 +118,46 @@ footer { padding: 34px 0 54px; color: var(--muted); font-size: 15px; display: fl
   .feature:nth-of-type(even) .shot { order: 0; }
   .pains, .steps { grid-template-columns: 1fr; }
   section { padding: 46px 0; }
-  .top nav a { display: none; }
+  .top nav a:not(.lang) { display: none; }
 }
 </style>
 </head>
 <body>
+<div id="hint" hidden><a href="/en/" lang="en">This page is also available in English →</a><button type="button" aria-label="Dismiss">✕</button></div>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="#"><img src="img/icon.svg" alt="">dcash</a>
+    <a class="brand" href="/"><img src="img/icon.svg" alt="">dcash</a>
     <nav>
       <a href="https://github.com/ddio/dcash">GitHub</a>
-      <button class="lang" id="lang" type="button"></button>
+      <a class="lang" href="/en/" lang="en" hreflang="en">English</a>
     </nav>
   </header>
 
   <div class="hero">
     <div>
-      <h1><span class="zh">GnuCash 的<br>手機隨手記</span><span class="en">Jot it down on your phone. Find it in GnuCash.</span></h1>
+      <h1>GnuCash 的<br>手機隨手記</h1>
       <p class="lead">
-        <span class="zh">在外面花的現金，當下用手機記下來；回到電腦打開 GnuCash，它已經在帳本裡了。</span>
-        <span class="en">Record cash spending the moment it happens. Next time you open GnuCash on your desktop, it's already in your book.</span>
+        在外面花的現金，當下用手機記下來；回到電腦打開 GnuCash，它已經在帳本裡了。
+        
       </p>
       <div class="cta">
         <a class="btn primary" href="https://github.com/ddio/dcash">GitHub</a>
-        <a class="btn ghost" href="#install"><span class="zh">安裝指南</span><span class="en">Install guide</span></a>
+        <a class="btn ghost" href="#install">安裝指南</a>
       </div>
     </div>
     <div class="phone">
-      <img class="zh" src="img/add-zh.png" width="780" height="1560" alt="記帳畫面：一筆支出拆成食材與日用品兩個類別">
-      <img class="en" src="img/add-en.png" width="780" height="1560" alt="Entry screen: one purchase split across Groceries and Household">
+      <img src="img/add-zh.png" width="780" height="1560" alt="記帳畫面：一筆支出拆成食材與日用品兩個類別">
     </div>
   </div>
 </div>
 
 <section class="alt">
   <div class="wrap">
-    <h2><span class="zh">GnuCash 很好，但它只在桌上。</span><span class="en">GnuCash is great. It also never leaves your desk.</span></h2>
+    <h2>GnuCash 很好，但它只在桌上。</h2>
     <ul class="pains">
-      <li><span class="zh">現金付完就忘，月底對不起來。</span><span class="en">You pay cash, forget, and the month doesn't add up.</span></li>
-      <li><span class="zh">想知道「這東西上次買多少」，得回家開電腦。</span><span class="en">"What did this cost last time?" has to wait until you're home.</span></li>
-      <li><span class="zh">錢包裡的錢和帳上的數字，永遠差一點。</span><span class="en">Your wallet and your books never quite agree.</span></li>
+      <li>現金付完就忘，月底對不起來。</li>
+      <li>想知道「這東西上次買多少」，得回家開電腦。</li>
+      <li>錢包裡的錢和帳上的數字，永遠差一點。</li>
     </ul>
   </div>
 </section>
@@ -159,46 +166,43 @@ footer { padding: 34px 0 54px; color: var(--muted); font-size: 15px; display: fl
   <div class="wrap">
     <div class="feature">
       <div>
-        <span class="num"><span class="zh">記帳</span><span class="en">Add</span></span>
-        <h2><span class="zh">十秒記完一筆</span><span class="en">Ten seconds per entry</span></h2>
+        <span class="num">記帳</span>
+        <h2>十秒記完一筆</h2>
         <p>
-          <span class="zh">日期、描述、金額、類別。一筆可以拆成多個類別，就像 GnuCash 的分割交易。沒訊號也能記。</span>
-          <span class="en">Date, description, amount, category. Split one receipt across categories, just like in GnuCash. Works offline.</span>
+          日期、描述、金額、類別。一筆可以拆成多個類別，就像 GnuCash 的分割交易。沒訊號也能記。
+          
         </p>
       </div>
       <div class="shot phone">
-        <img class="zh" loading="lazy" src="img/inbox-zh.png" width="780" height="1560" alt="待入帳清單：剛記下、等待寫入帳本的支出">
-        <img class="en" loading="lazy" src="img/inbox-en.png" width="780" height="1560" alt="Inbox: an entry waiting to be written into the book">
+        <img loading="lazy" src="img/inbox-zh.png" width="780" height="1560" alt="待入帳清單：剛記下、等待寫入帳本的支出">
       </div>
     </div>
 
     <div class="feature">
       <div>
-        <span class="num"><span class="zh">查帳</span><span class="en">Search</span></span>
-        <h2><span class="zh">打幾個字，馬上有答案</span><span class="en">Type a word, get the answer</span></h2>
+        <span class="num">查帳</span>
+        <h2>打幾個字，馬上有答案</h2>
         <p>
-          <span class="zh">打關鍵字，立刻看到每一筆和各年合計。歷史資料存在手機上，不用等、不用連線。</span>
-          <span class="en">Type a keyword and see every match, with totals by year. Your history lives on the phone, so it's instant and works offline.</span>
+          打關鍵字，立刻看到每一筆和各年合計。歷史資料存在手機上，不用等、不用連線。
+          
         </p>
       </div>
       <div class="shot phone">
-        <img class="zh" loading="lazy" src="img/search-zh.png" width="780" height="1560" alt="查帳畫面：搜尋「日用品」的結果，含各年合計與收合的細目">
-        <img class="en" loading="lazy" src="img/search-en.png" width="780" height="1560" alt="Search screen: results for “household” with totals by year and folded line items">
+        <img loading="lazy" src="img/search-zh.png" width="780" height="1560" alt="查帳畫面：搜尋「日用品」的結果，含各年合計與收合的細目">
       </div>
     </div>
 
     <div class="feature">
       <div>
-        <span class="num"><span class="zh">對帳</span><span class="en">Reconcile</span></span>
-        <h2><span class="zh">錢包現在應該有多少</span><span class="en">What your wallet should hold</span></h2>
+        <span class="num">對帳</span>
+        <h2>錢包現在應該有多少</h2>
         <p>
-          <span class="zh">畫面最上方告訴你錢包現在應該有多少：帳本餘額減掉還沒入帳的支出。打開錢包數一數就知道有沒有漏記。</span>
-          <span class="en">The top of the screen shows what your wallet should hold: the book balance minus what you haven't synced yet. Count your cash and you know if you missed something.</span>
+          畫面最上方告訴你錢包現在應該有多少：帳本餘額減掉還沒入帳的支出。打開錢包數一數就知道有沒有漏記。
+          
         </p>
       </div>
       <div class="shot walletshot">
-        <img class="zh" loading="lazy" src="img/wallet-zh.png" width="780" height="176" alt="錢包現金應有金額：帳本餘額減待入帳">
-        <img class="en" loading="lazy" src="img/wallet-en.png" width="780" height="176" alt="Expected wallet amount: book balance minus pending entries">
+        <img loading="lazy" src="img/wallet-zh.png" width="780" height="176" alt="錢包現金應有金額：帳本餘額減待入帳">
       </div>
     </div>
   </div>
@@ -206,63 +210,63 @@ footer { padding: 34px 0 54px; color: var(--muted); font-size: 15px; display: fl
 
 <section class="alt">
   <div class="wrap">
-    <div class="eyebrow"><span class="zh">運作方式</span><span class="en">How it works</span></div>
-    <h2><span class="zh">帳本只在你的電腦上被寫入。</span><span class="en">Your book is only ever written on your own computer.</span></h2>
+    <div class="eyebrow">運作方式</div>
+    <h2>帳本只在你的電腦上被寫入。</h2>
     <ol class="steps">
-      <li><span class="zh">手機記的帳先放在你自己的 Cloudflare 帳號裡等候。</span><span class="en">Entries from your phone wait in your own Cloudflare account.</span></li>
-      <li><span class="zh">你打開 GnuCash 時，桌機上的小程式先備份帳本，再透過 GnuCash 官方介面把這些帳寫進去。</span><span class="en">When you open GnuCash, a small desktop script backs up the book, then writes them in through GnuCash's official API.</span></li>
-      <li><span class="zh">關掉 GnuCash 後，最新的支出紀錄會更新到手機。</span><span class="en">When you close GnuCash, your phone gets the updated history.</span></li>
+      <li>手機記的帳先放在你自己的 Cloudflare 帳號裡等候。</li>
+      <li>你打開 GnuCash 時，桌機上的小程式先備份帳本，再透過 GnuCash 官方介面把這些帳寫進去。</li>
+      <li>關掉 GnuCash 後，最新的支出紀錄會更新到手機。</li>
     </ol>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <div class="eyebrow"><span class="zh">資料與安全</span><span class="en">Data and safety</span></div>
-    <h2><span class="zh">資料是你自己的，只上傳必要的部分。</span><span class="en">Your data stays yours. Only what's needed is uploaded.</span></h2>
+    <div class="eyebrow">資料與安全</div>
+    <h2>資料是你自己的，只上傳必要的部分。</h2>
     <p class="lead">
-      <span class="zh">整套服務跑在你自己的 Cloudflare 免費帳號裡，用 email 驗證碼登入，只有你的信箱進得去。</span>
-      <span class="en">Everything runs in your own free Cloudflare account, behind email one-time codes that only your address can receive.</span>
+      整套服務跑在你自己的 Cloudflare 免費帳號裡，用 email 驗證碼登入，只有你的信箱進得去。
+      
     </p>
     <div class="cols">
       <div class="box">
-        <h3><span class="zh">會上傳</span><span class="en">Uploaded</span></h3>
+        <h3>會上傳</h3>
         <ul>
-          <li><span class="zh">支出的日期、描述、備註、類別、金額</span><span class="en">Date, description, notes, category and amount of expenses</span></li>
-          <li><span class="zh">現金錢包的餘額</span><span class="en">The balance of your cash wallet</span></li>
+          <li>支出的日期、描述、備註、類別、金額</li>
+          <li>現金錢包的餘額</li>
         </ul>
       </div>
       <div class="box no">
-        <h3><span class="zh">留在你的電腦</span><span class="en">Stays on your computer</span></h3>
+        <h3>留在你的電腦</h3>
         <ul>
-          <li><span class="zh">收入、投資</span><span class="en">Income and investments</span></li>
-          <li><span class="zh">銀行與其他資產的餘額</span><span class="en">Bank or other asset balances</span></li>
+          <li>收入、投資</li>
+          <li>銀行與其他資產的餘額</li>
         </ul>
       </div>
     </div>
     <p style="margin-top:18px">
-      <span class="zh">每次寫入前自動備份；寫入的交易都有標記，找得到、刪得掉。</span>
-      <span class="en">Every write is preceded by a backup. Entries written by dcash are tagged, so you can always find or remove them.</span>
+      每次寫入前自動備份；寫入的交易都有標記，找得到、刪得掉。
+      
     </p>
   </div>
 </section>
 
 <section class="alt">
   <div class="wrap">
-    <div class="eyebrow"><span class="zh">適合誰</span><span class="en">Who it's for</span></div>
+    <div class="eyebrow">適合誰</div>
     <div class="cols">
       <div class="box">
-        <h3><span class="zh">適合你，如果</span><span class="en">A good fit if</span></h3>
+        <h3>適合你，如果</h3>
         <p>
-          <span class="zh">你在 Linux 上用 GnuCash、帳本存成 SQLite、願意花半小時架一次。</span>
-          <span class="en">you run GnuCash on Linux, keep your book as SQLite, and don't mind half an hour of one-time setup.</span>
+          你在 Linux 上用 GnuCash、帳本存成 SQLite、願意花半小時架一次。
+          
         </p>
       </div>
       <div class="box no">
-        <h3><span class="zh">目前不適合</span><span class="en">Not yet for</span></h3>
+        <h3>目前不適合</h3>
         <p>
-          <span class="zh">Windows、Flatpak 版 GnuCash、XML 格式帳本、想記收入或外幣。macOS 理論上可以透過 MacPorts 的 Python bindings 使用，但還沒有人測過，歡迎幫忙驗證。</span>
-          <span class="en">Windows, Flatpak GnuCash, XML books, or recording income and foreign currency. macOS should be possible through the MacPorts Python bindings, but nobody has tested it yet. Help verifying it is welcome.</span>
+          Windows、Flatpak 版 GnuCash、XML 格式帳本、想記收入或外幣。macOS 理論上可以透過 MacPorts 的 Python bindings 使用，但還沒有人測過，歡迎幫忙驗證。
+          
         </p>
       </div>
     </div>
@@ -271,21 +275,21 @@ footer { padding: 34px 0 54px; color: var(--muted); font-size: 15px; display: fl
 
 <section id="install">
   <div class="wrap">
-    <div class="eyebrow"><span class="zh">安裝</span><span class="en">Install</span></div>
-    <h2><span class="zh">交給你的 AI agent。</span><span class="en">Let your AI agent do it.</span></h2>
+    <div class="eyebrow">安裝</div>
+    <h2>交給你的 AI agent。</h2>
     <p>
-      <span class="zh">你只要開 Cloudflare 帳號、建一組 API token，然後對 agent 說：</span>
-      <span class="en">Create a Cloudflare account and an API token, then tell your agent:</span>
+      你只要開 Cloudflare 帳號、建一組 API token，然後對 agent 說：
+      
     </p>
     <div class="say">
-      <span class="zh">照 docs/agent-install.md 幫我裝 dcash。</span>
-      <span class="en">Install dcash for me by following docs/agent-install.md.</span>
+      照 docs/agent-install.md 幫我裝 dcash。
+      
     </div>
     <p>
-      <a href="https://github.com/ddio/dcash/blob/main/docs/agent-install.md"><span class="zh">agent 安裝指南</span><span class="en">Agent install guide</span></a>
+      <a href="https://github.com/ddio/dcash/blob/main/docs/agent-install.md">agent 安裝指南</a>
       ·
-      <span class="zh">想自己來？<a href="https://github.com/ddio/dcash#部署">README 有完整步驟</a>。</span>
-      <span class="en">Prefer doing it by hand? <a href="https://github.com/ddio/dcash#部署">The README has every step</a> (in Chinese).</span>
+      想自己來？<a href="https://github.com/ddio/dcash#部署">README 有完整步驟</a>。
+      
     </p>
   </div>
 </section>
@@ -294,24 +298,24 @@ footer { padding: 34px 0 54px; color: var(--muted); font-size: 15px; display: fl
   <div class="wrap">
     <h2>FAQ</h2>
     <details>
-      <summary><span class="zh">這是線上版 GnuCash 嗎？</span><span class="en">Is this GnuCash online?</span></summary>
-      <p><span class="zh">不是，它只做隨手記支出和查帳。</span><span class="en">No. It only records expenses and searches history.</span></p>
+      <summary>這是線上版 GnuCash 嗎？</summary>
+      <p>不是，它只做隨手記支出和查帳。</p>
     </details>
     <details>
-      <summary><span class="zh">要錢嗎？</span><span class="en">Does it cost anything?</span></summary>
-      <p><span class="zh">軟體免費（MIT），Cloudflare 免費方案就夠個人使用。</span><span class="en">The software is free (MIT) and Cloudflare's free plan is enough for personal use.</span></p>
+      <summary>要錢嗎？</summary>
+      <p>軟體免費（MIT），Cloudflare 免費方案就夠個人使用。</p>
     </details>
     <details>
-      <summary><span class="zh">GnuCash 開著時記的帳呢？</span><span class="en">What if GnuCash is open?</span></summary>
-      <p><span class="zh">會等你關掉才寫入，不會和你搶帳本。</span><span class="en">It waits until you close it. It never writes while GnuCash has the book open.</span></p>
+      <summary>GnuCash 開著時記的帳呢？</summary>
+      <p>會等你關掉才寫入，不會和你搶帳本。</p>
     </details>
     <details>
-      <summary><span class="zh">GnuCash 升級會壞嗎？</span><span class="en">Will a GnuCash upgrade break it?</span></summary>
-      <p><span class="zh">寫入走官方介面；遇到沒見過的版本會先在帳本副本上自我檢測，不通過就不動正本。</span><span class="en">Writes go through the official API. On an unfamiliar version it tests itself on a copy first and leaves your book alone if that fails.</span></p>
+      <summary>GnuCash 升級會壞嗎？</summary>
+      <p>寫入走官方介面；遇到沒見過的版本會先在帳本副本上自我檢測，不通過就不動正本。</p>
     </details>
     <details>
-      <summary><span class="zh">不想用了怎麼辦？</span><span class="en">How do I stop using it?</span></summary>
-      <p><span class="zh">刪掉 Cloudflare 上的資源即可，已寫入的交易就是一般交易。</span><span class="en">Delete the Cloudflare resources. What's already in your book stays as ordinary transactions.</span></p>
+      <summary>不想用了怎麼辦？</summary>
+      <p>刪掉 Cloudflare 上的資源即可，已寫入的交易就是一般交易。</p>
     </details>
   </div>
 </section>
@@ -319,28 +323,20 @@ footer { padding: 34px 0 54px; color: var(--muted); font-size: 15px; display: fl
 <div class="wrap">
   <footer>
     <span><a href="https://github.com/ddio/dcash">GitHub</a> · MIT License</span>
-    <span><span class="zh">截圖使用虛構的示範資料。</span><span class="en">Screenshots show made-up demo data.</span></span>
+    <span>截圖使用虛構的示範資料。</span>
   </footer>
 </div>
 
 <script>
 (function () {
-  var root = document.documentElement, button = document.getElementById("lang");
-  function detect() {
-    try { var saved = localStorage.getItem("dcash.lang"); if (saved === "zh" || saved === "en") return saved; } catch (e) {}
-    var first = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
-    return /^zh\b/i.test(first) ? "zh" : "en";
-  }
-  function apply(lang) {
-    root.dataset.lang = lang;
-    root.lang = lang === "zh" ? "zh-Hant" : "en";
-    button.textContent = lang === "zh" ? "English" : "中文";
-  }
-  apply(detect());
-  button.addEventListener("click", function () {
-    var next = root.dataset.lang === "zh" ? "en" : "zh";
-    try { localStorage.setItem("dcash.lang", next); } catch (e) {}
-    apply(next);
+  var pageIsZh = true, first = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+  var hint = document.getElementById("hint");
+  if (/^zh\b/i.test(first) === pageIsZh) return;
+  try { if (localStorage.getItem("dcash.langHint") === "x") return; } catch (e) {}
+  hint.hidden = false;
+  hint.querySelector("button").addEventListener("click", function () {
+    hint.hidden = true;
+    try { localStorage.setItem("dcash.langHint", "x"); } catch (e) {}
   });
 })();
 </script>

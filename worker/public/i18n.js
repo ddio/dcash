@@ -1,10 +1,10 @@
 "use strict";
-// 介面文字。語言偏好存在 localStorage；沒設定時依瀏覽器語言，中文系用 zh，其餘用 en。
+// 介面文字（華語 zh、英語 en）。語言偏好存在 localStorage；沒設定時依瀏覽器語言，zh 開頭的用華語，其餘用英語。
 // 帳本裡的科目名稱、描述、備註是使用者自己的資料，不翻譯。
 
 const I18N = {
   zh: {
-    langName: "中文",
+    langName: "華語",
     switchTo: "English",
     tabAdd: "記帳", tabSearch: "查帳", tabInbox: "待入帳",
     date: "日期", paidFrom: "付款來源", period: "期間",
@@ -79,7 +79,7 @@ const I18N = {
   },
   en: {
     langName: "English",
-    switchTo: "中文",
+    switchTo: "華語",
     tabAdd: "Add", tabSearch: "Search", tabInbox: "Inbox",
     date: "Date", paidFrom: "Paid from", period: "Period",
     descPh: "Description (shop, what you bought)",

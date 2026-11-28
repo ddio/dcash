@@ -1,4 +1,4 @@
-"""桌機端訊息的語言。原始碼裡的中文字串就是鍵；英文對照在 EN。
+"""桌機端訊息的語言。原始碼裡的華語字串就是鍵；英語對照在 EN。
 
 語言來源：設定檔的 lang（"zh"、"en" 或 "auto"）；auto 時跟著作業系統的語系。
 """
@@ -104,7 +104,7 @@ EN = {
 
 
 def detect() -> str:
-    """跟著作業系統語系：中文系用 zh，其餘用 en。"""
+    """跟著作業系統語系：zh 開頭的用華語，其餘用英語。"""
     for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
         value = os.environ.get(var)
         if value:
