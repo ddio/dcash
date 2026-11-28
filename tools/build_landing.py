@@ -85,6 +85,10 @@ def head(lang: str, page: dict) -> str:
 '''
 
 
+# 使用統計（GoatCounter）：只計造訪人數，不用 cookie。兩個語言的頁面算在同一個站
+ANALYTICS = ('<!-- 使用統計（GoatCounter）：造訪人數。不用 cookie。 -->\n'
+             '<script data-goatcounter="https://dcash.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>\n')
+
 # 不自動轉址（爬蟲會被帶走），只在訪客的瀏覽器語言和這一頁不同時，提示有另一個語言的版本
 HINT_SCRIPT = '''<script>
 (function () {
@@ -121,7 +125,7 @@ def build() -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text('<!doctype html>\n<!-- 由 tools/build_landing.py 產生，請改 tools/landing.src.html -->\n'
                        '<html lang="%s">\n<head>\n%s%s</head>\n<body>%s%s</body>\n</html>\n'
-                       % (page["html_lang"], head(lang, page), style, html, HINT_SCRIPT % ("true" if lang == "zh" else "false")),
+                       % (page["html_lang"], head(lang, page), style, html, HINT_SCRIPT % ("true" if lang == "zh" else "false") + ANALYTICS),
                        encoding="utf-8")
         print("wrote", page["out"])
 
