@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from fractions import Fraction
 from urllib.parse import quote
 
+from .i18n import _
+
 REQUIRED_COLUMNS = {
     "books": ["root_account_guid"],
     "accounts": ["guid", "name", "account_type", "commodity_guid", "parent_guid",
@@ -64,10 +66,10 @@ class BookReader:
         for table, cols in REQUIRED_COLUMNS.items():
             have = {r[1] for r in self.db.execute("PRAGMA table_info(%s)" % table)}
             if not have:
-                raise SchemaError("帳本缺少資料表 %s" % table)
+                raise SchemaError(_("帳本缺少資料表 %s") % table)
             missing = [c for c in cols if c not in have]
             if missing:
-                raise SchemaError("資料表 %s 缺少欄位 %s" % (table, missing))
+                raise SchemaError(_("資料表 %s 缺少欄位 %s") % (table, missing))
 
     def schema_signature(self) -> str:
         rows = dict(self.db.execute("SELECT table_name, table_version FROM versions"))
@@ -127,21 +129,21 @@ class BookReader:
             for name in cfg["pay_accounts"]:
                 g = by_name.get(name)
                 if not g:
-                    raise SystemExit("pay_accounts 裡找不到科目：%s" % name)
+                    raise SystemExit(_("pay_accounts 裡找不到科目：%s") % name)
                 if not usable(accts[g]) or accts[g]["type"] in ("EXPENSE", "INCOME"):
-                    raise SystemExit("pay_accounts 的科目不可用（需為 %s、非佔位、非隱藏的資產或負債）：%s"
+                    raise SystemExit(_("pay_accounts 的科目不可用（需為 %s、非佔位、非隱藏的資產或負債）：%s")
                                      % (cur, name))
                 pay.append({"g": g, "n": name})
         else:
             pay = sorted(({"g": g, "n": a["name"]} for g, a in accts.items()
                           if a["type"] == "CASH" and usable(a)), key=lambda x: x["n"])
         if not pay:
-            raise SystemExit("沒有可用的付款科目，請在設定檔填 pay_accounts")
+            raise SystemExit(_("沒有可用的付款科目，請在設定檔填 pay_accounts"))
         default = pay[0]["g"]
         if cfg["default_pay_account"]:
             match = [p["g"] for p in pay if p["n"] == cfg["default_pay_account"]]
             if not match:
-                raise SystemExit("default_pay_account 不在 pay_accounts 裡")
+                raise SystemExit(_("default_pay_account 不在 pay_accounts 裡"))
             default = match[0]
         # 餘額只給指定的科目（預設是現金類），用來和實體錢包對帳
         if cfg.get("balance_accounts") is None:
@@ -151,7 +153,7 @@ class BookReader:
             for name in cfg["balance_accounts"]:
                 match = [p["g"] for p in pay if p["n"] == name]
                 if not match:
-                    raise SystemExit("balance_accounts 的科目必須也在 pay_accounts 裡：%s" % name)
+                    raise SystemExit(_("balance_accounts 的科目必須也在 pay_accounts 裡：%s") % name)
                 show.add(match[0])
         for p in pay:
             if p["g"] in show:
@@ -226,13 +228,13 @@ class BookReader:
             "SELECT account_guid, value_num, value_denom FROM splits WHERE tx_guid = ?",
             (tx_guid,)).fetchall()
         if not rows:
-            return "找不到交易 %s" % tx_guid
+            return _("找不到交易 %s") % tx_guid
         got = sorted((a, Fraction(n, d)) for a, n, d in rows)
         total = sum(s["amount"] for s in entry["splits"])
         want = sorted([(s["account"], Fraction(s["amount"])) for s in entry["splits"]]
                       + [(entry["pay_account"], Fraction(-total))])
         if got != want:
-            return "交易 %s 的分錄與預期不符" % tx_guid
+            return _("交易 %s 的分錄與預期不符") % tx_guid
         return ""
 
 

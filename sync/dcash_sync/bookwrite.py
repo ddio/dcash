@@ -4,6 +4,7 @@
 GnuCash 升級後若 bindings API 有變動，只需要改這個檔案。
 """
 from .bookread import marker_for
+from .i18n import _
 
 
 class BookBusy(Exception):
@@ -36,7 +37,7 @@ def write_entries(path: str, entries: list, currency: str) -> dict:
         book = session.book
         commodity = book.get_table().lookup("CURRENCY", currency)
         if commodity is None:
-            raise RuntimeError("帳本裡沒有幣別 %s" % currency)
+            raise RuntimeError(_("帳本裡沒有幣別 %s") % currency)
         scu = commodity.get_fraction()
         accounts = {a.GetGUID().to_string(): a
                     for a in book.get_root_account().get_descendants()}
@@ -55,7 +56,7 @@ def write_entries(path: str, entries: list, currency: str) -> dict:
         for e in entries:
             for guid in [e["pay_account"]] + [s["account"] for s in e["splits"]]:
                 if guid not in accounts:
-                    raise RuntimeError("帳本裡找不到科目 %s" % guid)
+                    raise RuntimeError(_("帳本裡找不到科目 %s") % guid)
             year, month, day = (int(x) for x in e["date"].split("-"))
             tx = Transaction(book)
             tx.BeginEdit()

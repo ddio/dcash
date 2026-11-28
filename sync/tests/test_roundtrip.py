@@ -148,5 +148,28 @@ class RoundTrip(unittest.TestCase):
             db.close()
 
 
+class Translations(unittest.TestCase):
+    def test_every_message_has_english(self):
+        import glob
+        import re
+        from dcash_sync import i18n
+        src = os.path.join(os.path.dirname(__file__), "..", "dcash_sync")
+        wanted = set(sync_main.REASONS.values())
+        for path in glob.glob(os.path.join(src, "*.py")):
+            wanted.update(re.findall(r'_\("((?:[^"\\]|\\.)*)"\)', open(path, encoding="utf-8").read()))
+        missing = sorted(text for text in wanted if text not in i18n.EN)
+        self.assertEqual(missing, [])
+
+    def test_language_selection(self):
+        from dcash_sync import i18n
+        try:
+            i18n.set_lang("en")
+            self.assertEqual(sync_main.describe("over_limit:500"), "amount exceeds the limit of 500")
+            i18n.set_lang("zh")
+            self.assertEqual(sync_main.describe("over_limit:500"), "金額超過上限 500")
+        finally:
+            i18n.set_lang("auto")
+
+
 if __name__ == "__main__":
     unittest.main()

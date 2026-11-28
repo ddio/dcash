@@ -2,6 +2,8 @@ import json
 import os
 from pathlib import Path
 
+from .i18n import _, set_lang
+
 DEFAULTS = {
     "book": None,                 # GnuCash SQLite 帳本的絕對路徑
     "api_base": None,             # 例如 https://dcash.<子網域>.workers.dev
@@ -19,6 +21,7 @@ DEFAULTS = {
     "backup_keep": 10,
     "notify": True,
     "http_timeout": 30,           # 每個 API 請求的逾時秒數
+    "lang": "auto",               # 桌機訊息的語言：auto（跟著作業系統）、zh、en
 }
 
 
@@ -37,16 +40,19 @@ def state_dir() -> Path:
 def load(path=None) -> dict:
     p = Path(path) if path else config_path()
     if not p.exists():
-        raise SystemExit(f"找不到設定檔 {p}，請參考 sync/config.example.json 建立")
+        raise SystemExit(_("找不到設定檔 %s，請參考 sync/config.example.json 建立") % p)
     cfg = dict(DEFAULTS)
     data = json.loads(p.read_text(encoding="utf-8"))
     unknown = set(data) - set(DEFAULTS)
     if unknown:
-        raise SystemExit(f"設定檔有不認得的欄位：{sorted(unknown)}")
+        raise SystemExit(_("設定檔有不認得的欄位：%s") % sorted(unknown))
     cfg.update(data)
+    if cfg["lang"] not in ("auto", "zh", "en"):
+        raise SystemExit(_("設定檔的 lang 必須是 auto、zh 或 en"))
+    set_lang(cfg["lang"])
     for key in ("book", "api_base"):
         if not cfg[key]:
-            raise SystemExit(f"設定檔缺少 {key}")
+            raise SystemExit(_("設定檔缺少 %s") % key)
     cfg["book"] = os.path.abspath(os.path.expanduser(cfg["book"]))
     cfg["api_base"] = cfg["api_base"].rstrip("/")
     if not cfg["backup_dir"]:

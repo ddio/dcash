@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ from pathlib import Path
 from . import config
 from .api import Api, ApiError
 from .bookread import BookReader, SchemaError, _dump, content_hash
+from .i18n import _
 
 GUID_RE = re.compile(r"^[0-9a-f]{32}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -46,8 +48,8 @@ REASONS = {
 
 
 def describe(code: str) -> str:
-    key, _, arg = str(code).partition(":")
-    text = REASONS.get(key, str(code))
+    key, _sep, arg = str(code).partition(":")
+    text = _(REASONS.get(key, str(code)))
     return text % arg if "%s" in text else text
 
 
@@ -138,7 +140,7 @@ def selftest(cfg: dict, meta: dict) -> None:
     with tempfile.TemporaryDirectory(prefix="dcash-selftest-") as tmp:
         copy = os.path.join(tmp, "book.gnucash")
         shutil.copyfile(cfg["book"], copy)
-        con = __import__("sqlite3").connect(copy)
+        con = sqlite3.connect(copy)
         con.execute("DELETE FROM gnclock")
         con.commit()
         con.close()
@@ -153,18 +155,18 @@ def selftest(cfg: dict, meta: dict) -> None:
         try:
             check.check_schema()
             if check.is_locked():
-                raise SchemaError("自我檢測：寫入後鎖沒有釋放")
+                raise SchemaError(_("自我檢測：寫入後鎖沒有釋放"))
             tx = check.find_marker(entry["id"])
             if tx != written[entry["id"]]:
-                raise SchemaError("自我檢測：寫入的交易讀不回來")
+                raise SchemaError(_("自我檢測：寫入的交易讀不回來"))
             err = check.verify_tx(tx, entry)
             if err:
-                raise SchemaError("自我檢測：" + err)
+                raise SchemaError(_("自我檢測：") + err)
             found = any(t[1] == "dcash selftest" and len(t[3]) == 2
-                        for _, body in check.snapshot_chunks(cfg["currency"]).values()
+                        for _hash, body in check.snapshot_chunks(cfg["currency"]).values()
                         for t in json.loads(body))
             if not found:
-                raise SchemaError("自我檢測：快照裡找不到剛寫入的交易")
+                raise SchemaError(_("自我檢測：快照裡找不到剛寫入的交易"))
         finally:
             check.close()
 
@@ -173,10 +175,10 @@ def ensure_schema_accepted(cfg, reader, meta, state) -> None:
     sig = reader.schema_signature()
     if sig in state.get("accepted_schemas", []):
         return
-    log("遇到沒驗證過的帳本結構 %s，先在副本上自我檢測" % sig)
+    log(_("遇到沒驗證過的帳本結構 %s，先在副本上自我檢測") % sig)
     selftest(cfg, meta)
     state.setdefault("accepted_schemas", []).append(sig)
-    log("自我檢測通過")
+    log(_("自我檢測通過"))
 
 
 # ---- 狀態與通知 ---------------------------------------------------------
@@ -199,7 +201,7 @@ def announce(cfg, text: str) -> None:
     """進度通知：開 GnuCash 前在入帳時，讓使用者知道為什麼要等。"""
     log(text)
     if cfg["notify"] and shutil.which("notify-send"):
-        subprocess.run(["notify-send", "-u", "low", "dcash 同步", text], check=False)
+        subprocess.run(["notify-send", "-u", "low", _("dcash 同步"), text], check=False)
 
 
 def notify(cfg, state, key: str, text: str) -> None:
@@ -208,9 +210,9 @@ def notify(cfg, state, key: str, text: str) -> None:
     if state.get("last_notice") == [key, today]:
         return
     state["last_notice"] = [key, today]
-    log("提醒：" + text)
+    log(_("提醒：") + text)
     if cfg["notify"] and shutil.which("notify-send"):
-        subprocess.run(["notify-send", "-u", "normal", "dcash 同步", text], check=False)
+        subprocess.run(["notify-send", "-u", "normal", _("dcash 同步"), text], check=False)
 
 
 # ---- 主流程 -------------------------------------------------------------
@@ -251,16 +253,16 @@ def run(cfg: dict, write: bool = True) -> int:
             if reasons:
                 report["skipped"] = reasons
                 texts = [describe(r) for r in reasons]
-                log("有 %d 筆待入帳，但現在不能寫入：%s" % (pending, "；".join(texts)))
+                log(_("有 %d 筆待入帳，但現在不能寫入：%s") % (pending, "；".join(texts)))
                 notify(cfg, state, "skip:" + reasons[0].partition(":")[0],
-                       "%d 筆隨手記尚未入帳：%s" % (pending, texts[0]))
+                       _("%d 筆隨手記尚未入帳：%s") % (pending, texts[0]))
             else:
                 ensure_schema_accepted(cfg, reader, meta, state)
                 reader.close()
                 results = write_pending(cfg, api, meta, report)
                 reader = BookReader(cfg["book"])
                 changed = upload_snapshot(api, reader, meta, cfg, remote)
-                log("快照更新 %d 塊" % changed)
+                log(_("快照更新 %d 塊") % changed)
                 api.ack(results)       # 快照先上、再標記已入帳，網頁端才不會漏看
                 state.pop("last_notice", None)
                 api.status(report)
@@ -268,7 +270,7 @@ def run(cfg: dict, write: bool = True) -> int:
                 return 0
 
         changed = upload_snapshot(api, reader, meta, cfg, remote)
-        log("快照更新 %d 塊，待入帳 %d 筆" % (changed, pending))
+        log(_("快照更新 %d 塊，待入帳 %d 筆") % (changed, pending))
         if not pending:
             state.pop("last_notice", None)
         api.status(report)
@@ -302,52 +304,52 @@ def write_pending(cfg, api, meta, report) -> list:
         check.close()
 
     if todo:
-        announce(cfg, "正在把 %d 筆隨手記寫入帳本，約需半分鐘…" % len(todo))
-        log("備份帳本 → %s" % backup(cfg))
+        announce(cfg, _("正在把 %d 筆隨手記寫入帳本，約需半分鐘…") % len(todo))
+        log(_("備份帳本 → %s") % backup(cfg))
         try:
             written = write_entries(cfg["book"], todo, cfg["currency"])
         except BookBusy as e:
-            raise ApiError("帳本無法開啟（可能剛被 GnuCash 開啟）：%s" % e)
+            raise ApiError(_("帳本無法開啟（可能剛被 GnuCash 開啟）：%s") % e)
         check = BookReader(cfg["book"])
         try:
             for e in todo:
                 tx = written.get(e["id"])
-                err = check.verify_tx(tx, e) if tx else "沒有寫入"
+                err = check.verify_tx(tx, e) if tx else _("沒有寫入")
                 if err:
-                    raise SchemaError("入帳後驗證失敗：%s（帳本已備份，請檢查）" % err)
+                    raise SchemaError(_("入帳後驗證失敗：%s（帳本已備份，請檢查）") % err)
                 results.append({"id": e["id"], "ok": True, "tx_guid": tx})
         finally:
             check.close()
     report["wrote"] = len(todo)
     report["rejected"] = sum(1 for r in results if not r["ok"])
     if todo or report["rejected"]:
-        announce(cfg, "已入帳 %d 筆，退回 %d 筆" % (report["wrote"], report["rejected"]))
+        announce(cfg, _("已入帳 %d 筆，退回 %d 筆") % (report["wrote"], report["rejected"]))
     return results
 
 
 def fail(cfg, state, api, report, message: str) -> int:
-    log("錯誤：" + message)
+    log(_("錯誤：") + message)
     report.update(ok=False, error=message[:500])
     try:
         api.status(report)
     except ApiError:
         pass
-    notify(cfg, state, "error:" + message[:60], "同步失敗：" + message[:200])
+    notify(cfg, state, "error:" + message[:60], _("同步失敗：") + message[:200])
     return 1
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="dcash-sync", description=__doc__)
-    ap.add_argument("--config", help="設定檔路徑（預設 ~/.config/dcash/config.json）")
-    ap.add_argument("--http-timeout", type=int, help="API 請求逾時秒數")
+    ap.add_argument("--config", help=_("設定檔路徑（預設 ~/.config/dcash/config.json）"))
+    ap.add_argument("--http-timeout", type=int, help=_("API 請求逾時秒數"))
     sub = ap.add_subparsers(dest="cmd")
-    run_p = sub.add_parser("run", help="入帳並更新快照（預設）")
+    run_p = sub.add_parser("run", help=_("入帳並更新快照（預設）"))
     run_p.add_argument("--no-quiet", action="store_true",
-                       help="不等帳本檔案靜止（剛關掉本機的 GnuCash 時使用）")
-    sub.add_parser("snapshot", help="只更新快照，不寫帳本")
-    sub.add_parser("selftest", help="在帳本副本上驗證讀寫相容性")
-    sub.add_parser("accounts", help="列出可填進 pay_accounts 的科目")
-    sub.add_parser("check", help="顯示現在能不能寫入帳本")
+                       help=_("不等帳本檔案靜止（剛關掉本機的 GnuCash 時使用）"))
+    sub.add_parser("snapshot", help=_("只更新快照，不寫帳本"))
+    sub.add_parser("selftest", help=_("在帳本副本上驗證讀寫相容性"))
+    sub.add_parser("accounts", help=_("列出可填進 pay_accounts 的科目"))
+    sub.add_parser("check", help=_("顯示現在能不能寫入帳本"))
     args = ap.parse_args(argv)
     cfg = config.load(args.config)
     cmd = args.cmd or "run"
@@ -369,11 +371,11 @@ def main(argv=None) -> int:
                     print("%-10s %s" % (a["type"], a["name"]))
         elif cmd == "check":
             reasons = preflight(cfg, reader)
-            print("結構簽章：", reader.schema_signature())
-            print("可以寫入" if not reasons else "不能寫入：" + "；".join(map(describe, reasons)))
+            print(_("結構簽章："), reader.schema_signature())
+            print(_("可以寫入") if not reasons else _("不能寫入：") + "；".join(map(describe, reasons)))
         elif cmd == "selftest":
             selftest(cfg, reader.build_meta(cfg))
-            print("自我檢測通過：", reader.schema_signature())
+            print(_("自我檢測通過："), reader.schema_signature())
     finally:
         reader.close()
     return 0
