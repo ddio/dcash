@@ -5,7 +5,7 @@
 > a small desktop script writes the entries back into the book through the official Python bindings.
 > Runs on Cloudflare's free tier behind email one-time-PIN login. Documentation is in Traditional Chinese.
 
-介紹頁（中文／English）：<https://ddio.github.io/dcash/>
+介紹頁（中文／English）：<https://dcash.ddio.io/>
 
 GnuCash 只有桌面版，現金花費很容易忘記記。dcash 讓你：
 
