@@ -34,8 +34,13 @@ GnuCash 只有桌面版，現金花費很容易忘記記。dcash 讓你：
 ## 需求與限制
 
 - 帳本以 **SQLite** 格式儲存（XML 格式不支援）。
-- Linux 桌機，GnuCash 來自發行版套件或自行編譯，裝有 `python3-gnucash`。
-  Flatpak 版沒有 bindings，不能用。開發與測試環境是 GnuCash 4.8。
+- Linux 桌機，GnuCash 帶有 Python bindings。開發與測試環境是 Ubuntu 上的 GnuCash 4.8。
+  - 有 bindings：Debian／Ubuntu（`apt install python3-gnucash`）、Fedora、Arch 的套件，或自行編譯（`-DWITH_PYTHON=ON`）。
+  - 沒有 bindings：GnuCash 官方的 Flatpak、Windows 安裝檔、macOS 的 dmg（Homebrew 也是包同一個 app）。
+    原因與各平台現況見 [GnuCash wiki](https://wiki.gnucash.org/wiki/Python_Bindings)。
+- **macOS 尚未測試**。MacPorts 有獨立的 bindings 套件（`py312-gnucash` 等），理論上可行，
+  但 `dcash-sync` 目前寫死使用 `/usr/bin/python3`，啟動包裝與桌面通知也只做了 Linux 版。歡迎幫忙驗證或送 PR。
+- **Windows 不支援**：只能自行編譯帶 bindings 的 GnuCash，官方沒有測試過這條路。
 - 一個 Cloudflare 帳號，免費方案即可（Workers、D1、Zero Trust Access）。
 - 只記**單一幣別的支出**（預設 TWD、整數金額）。收入、轉帳、外幣請回 GnuCash 記。
 - 假設同一時間只有一個地方在寫帳本。帳本放在雲端硬碟同步資料夾沒問題，

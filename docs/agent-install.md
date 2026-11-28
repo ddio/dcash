@@ -56,6 +56,10 @@ file "$BOOK"                            # must say "SQLite 3.x database"
 - If the book is XML (the GnuCash default), the user must first do
   *File → Save As → Data Format: sqlite3* in GnuCash. Do not convert it for them.
 - Flatpak or Snap GnuCash has no usable Python bindings. Stop and say so.
+- macOS is untested. MacPorts ships the bindings as separate ports (`py312-gnucash` and
+  similar), but `sync/dcash-sync` hard-codes `/usr/bin/python3`, and the launcher wrapper
+  and notifications are Linux-only. Tell the user before attempting it.
+- Windows is not supported: the official installer has no bindings.
 - Run the tests: `cd sync && /usr/bin/python3 -m unittest discover tests`.
   They build a temporary book through the bindings; all must pass.
 
