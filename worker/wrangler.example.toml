@@ -1,0 +1,25 @@
+name = "dcash"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+workers_dev = true
+preview_urls = false          # 預覽網址不受 Access 保護，直接關掉
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true       # 靜態檔也要先過 Worker 的認證
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dcash"
+database_id = ""   # wrangler d1 create dcash 之後填入
+migrations_dir = "migrations"
+
+[vars]
+ALLOWED_EMAIL = ""            # 唯一允許登入的 email
+ACCESS_TEAM_DOMAIN = ""       # 例如 myteam.cloudflareaccess.com
+ACCESS_AUD = ""               # Access 應用程式的 Application Audience (AUD) Tag
+SYNC_CLIENT_ID = ""           # service token 的 Client ID（xxxx.access）
+
+[observability]
+enabled = true

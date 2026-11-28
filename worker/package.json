@@ -1,0 +1,21 @@
+{
+  "name": "dcash-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "bash -c 'set -a && . ./.cloudflare.env && set +a && wrangler deploy'",
+    "typecheck": "tsc --noEmit",
+    "db:local": "wrangler d1 migrations apply dcash --local",
+    "db:remote": "bash -c 'set -a && . ./.cloudflare.env && set +a && wrangler d1 migrations apply dcash --remote'",
+    "cf": "bash -c 'set -a && . ./.cloudflare.env && set +a && wrangler \"$@\"' --"
+  },
+  "dependencies": {
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "typescript": "^5.7.3",
+    "wrangler": "^4.0.0"
+  }
+}
