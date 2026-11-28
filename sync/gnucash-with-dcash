@@ -1,0 +1,18 @@
+#!/bin/sh
+# GnuCash 的啟動包裝：開啟前先把手機的隨手記寫進帳本，關閉後再更新雲端快照。
+# 帳本只會在 GnuCash 或這支腳本裡變動，所以這兩個時間點同步就夠了，不需要定時執行。
+# 同步失敗不會擋住 GnuCash 開啟。
+DIR=$(dirname "$(readlink -f "$0")")
+LOG="${XDG_STATE_HOME:-$HOME/.local/state}/dcash/sync.log"
+mkdir -p "$(dirname "$LOG")"
+[ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -gt 1000000 ] && mv "$LOG" "$LOG.old"
+
+echo "== $(date '+%F %T') 開啟前" >> "$LOG"
+"$DIR/dcash-sync" --http-timeout 10 run >> "$LOG" 2>&1
+
+/usr/bin/gnucash "$@"
+rc=$?
+
+echo "== $(date '+%F %T') 關閉後" >> "$LOG"
+"$DIR/dcash-sync" run --no-quiet >> "$LOG" 2>&1
+exit $rc

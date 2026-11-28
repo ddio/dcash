@@ -1,0 +1,9 @@
+#!/usr/bin/python3
+# 必須用系統的 python3：GnuCash 的 bindings（python3-gnucash）裝在那裡。
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from dcash_sync.main import main
+
+sys.exit(main())

@@ -1,0 +1,152 @@
+"""用 bindings 建一本全新的 SQLite 帳本，驗證讀取、入帳、驗證與快照。
+
+執行：cd sync && /usr/bin/python3 -m unittest discover tests
+（需要系統的 python3-gnucash，所以用系統 python）
+"""
+import datetime as dt
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from dcash_sync import main as sync_main          # noqa: E402
+from dcash_sync.bookread import BookReader, marker_for  # noqa: E402
+from dcash_sync.bookwrite import BookBusy, write_entries    # noqa: E402
+
+CFG = {"currency": "TWD", "pay_accounts": [], "default_pay_account": None,
+       "balance_accounts": None, "max_amount": 200000, "max_entry_age_days": 400}
+
+
+def make_book(path):
+    import gnucash
+    from gnucash import Account, Session
+    uri = "sqlite3://" + path
+    # 先建空帳本再重新開啟：SQL 後端只有在一般模式開啟後，逐筆 CommitEdit 才會落盤
+    session = Session(uri, gnucash.SessionOpenMode.SESSION_NEW_STORE)
+    session.save()
+    session.end()
+    session.destroy()
+
+    session = Session(uri, gnucash.SessionOpenMode.SESSION_NORMAL_OPEN)
+    book = session.book
+    twd = book.get_table().lookup("CURRENCY", "TWD")
+
+    def add(parent, name, kind, placeholder=False):
+        acct = Account(book)
+        acct.BeginEdit()
+        acct.SetName(name)
+        acct.SetType(kind)
+        acct.SetCommodity(twd)
+        acct.SetPlaceholder(placeholder)
+        parent.append_child(acct)
+        acct.CommitEdit()
+        return acct
+
+    root = book.get_root_account()
+    assets = add(root, "資產", gnucash.ACCT_TYPE_ASSET, placeholder=True)
+    add(assets, "錢包", gnucash.ACCT_TYPE_CASH)
+    expense = add(root, "支出", gnucash.ACCT_TYPE_EXPENSE, placeholder=True)
+    add(expense, "飲食", gnucash.ACCT_TYPE_EXPENSE)
+    add(expense, "交通", gnucash.ACCT_TYPE_EXPENSE)
+    session.end()
+    session.destroy()
+
+
+class RoundTrip(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.path = os.path.join(cls.tmp.name, "book.gnucash")
+        make_book(cls.path)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def meta(self):
+        reader = BookReader(self.path)
+        try:
+            reader.check_schema()
+            return reader.build_meta(CFG)
+        finally:
+            reader.close()
+
+    def entry(self, meta, entry_id="11111111-2222-4333-8444-555555555555"):
+        food, transit = [a["g"] for a in meta["expense"] if a["sel"]][:2]
+        return {"id": entry_id, "date": dt.date.today().isoformat(), "description": "早餐",
+                "note": "備註", "pay_account": meta["default_pay"],
+                "splits": [{"account": food, "amount": 65, "memo": "蛋餅"},
+                           {"account": transit, "amount": 30, "memo": ""}]}
+
+    def test_1_meta(self):
+        meta = self.meta()
+        self.assertEqual([p["n"] for p in meta["pay"]], ["資產:錢包"])
+        self.assertEqual(meta["pay"][0]["bal"], 0)
+        selectable = sorted(a["n"] for a in meta["expense"] if a["sel"])
+        self.assertEqual(selectable, ["支出:交通", "支出:飲食"])      # 佔位科目不可選
+
+    def test_2_write_and_read_back(self):
+        meta = self.meta()
+        entry = self.entry(meta)
+        self.assertEqual(sync_main.validate_entry(entry, meta, CFG), "")
+        written = write_entries(self.path, [entry], "TWD")
+
+        reader = BookReader(self.path)
+        try:
+            self.assertFalse(reader.is_locked())
+            tx = reader.find_marker(entry["id"])
+            self.assertEqual(tx, written[entry["id"]])
+            self.assertEqual(reader.verify_tx(tx, entry), "")
+            self.assertEqual(reader.build_meta(CFG)["pay"][0]["bal"], -95)
+            chunks = reader.snapshot_chunks("TWD")
+        finally:
+            reader.close()
+        txs = [t for _, body in chunks.values() for t in json.loads(body)]
+        self.assertEqual(len(txs), 1)
+        date, desc, note, splits = txs[0]
+        self.assertEqual((date, desc, note), (entry["date"], "早餐", "備註"))   # 標記不外流
+        self.assertEqual(sorted(s[1] for s in splits), [30, 65])
+        self.assertNotIn(marker_for(entry["id"]), json.dumps(txs))
+
+    def test_3_validation_rejects_bad_entries(self):
+        meta = self.meta()
+        cases = {
+            "付款科目不在白名單": {"pay_account": "0" * 32},
+            "日期在未來": {"date": (dt.date.today() + dt.timedelta(days=5)).isoformat()},
+            "描述不合法": {"description": " "},
+        }
+        for expected, change in cases.items():
+            self.assertEqual(sync_main.validate_entry({**self.entry(meta), **change}, meta, CFG), expected)
+        entry = self.entry(meta)
+        entry["splits"][0]["account"] = meta["default_pay"]          # 不能記到資產科目
+        self.assertEqual(sync_main.validate_entry(entry, meta, CFG), "支出科目不可用")
+        entry = self.entry(meta)
+        entry["splits"][0]["amount"] = 10 ** 7
+        self.assertIn("金額超過上限", sync_main.validate_entry(entry, meta, CFG))
+        entry = self.entry(meta)
+        entry["splits"] = [{"account": entry["splits"][0]["account"], "amount": -5, "memo": ""}]
+        self.assertEqual(sync_main.validate_entry(entry, meta, CFG), "總金額必須大於零")
+
+    def test_4_locked_book_is_refused(self):
+        import sqlite3
+        meta = self.meta()
+        db = sqlite3.connect(self.path)
+        db.execute("INSERT INTO gnclock VALUES ('other-host', 1)")
+        db.commit()
+        try:
+            reader = BookReader(self.path)
+            self.assertTrue(reader.is_locked())
+            reader.close()
+            with self.assertRaises(BookBusy):
+                write_entries(self.path, [self.entry(meta, "99999999-2222-4333-8444-555555555555")], "TWD")
+        finally:
+            db.execute("DELETE FROM gnclock")
+            db.commit()
+            db.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

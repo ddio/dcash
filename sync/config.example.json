@@ -1,0 +1,8 @@
+{
+  "book": "/home/you/path/to/book.gnucash",
+  "api_base": "https://dcash.<你的子網域>.workers.dev",
+  "access_client_id": "<service token 的 Client ID>",
+  "access_client_secret": "<service token 的 Client Secret>",
+  "pay_accounts": [],
+  "default_pay_account": null
+}
