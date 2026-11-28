@@ -2,6 +2,7 @@
 """建一本虛構的示範帳本，用來拍截圖或試用，不含任何真實資料。
 
 用法：/usr/bin/python3 tools/make_demo_book.py <輸出路徑> [zh|en]
+英文版的帳本是美元，設定檔要加 "currency": "USD"。
 """
 import datetime as dt
 import os
@@ -20,6 +21,11 @@ NAMES = {
            "groceries": "Groceries", "transport": "Transport", "household": "Household", "fun": "Fun",
            "health": "Health"},
 }
+# 中文版是台幣、台灣的日常；英文版是美元、歐美常見的店家與價位
+CURRENCY = {"zh": "TWD", "en": "USD"}
+STEP = {"zh": 5, "en": 1}             # 金額的最小級距
+CUSHION = {"zh": 1840, "en": 184}     # 扣掉所有支出後錢包剩下的金額
+
 # (描述, [(科目, 最低, 最高, [品項備註的選項])], 每月大約幾次)
 TEMPLATES = {
     "zh": [
@@ -45,26 +51,27 @@ TEMPLATES = {
         ("診所", [("health", 150, 250, ["掛號費"])], 0.3),
     ],
     "en": [
-        ("Corner breakfast shop", [("breakfast", 45, 95, ["egg crepe, soy milk", "turnip cake, tea", "rice ball"])], 7),
-        ("Bakery", [("breakfast", 60, 140, ["toast loaf", "croissant x2", "melon bun"])], 2),
-        ("Lunch buffet", [("lunch", 85, 140, [""])], 5),
-        ("Ramen shop", [("lunch", 220, 320, ["tonkotsu ramen", "dipping noodles"])], 1.5),
-        ("Dumpling house", [("lunch", 70, 120, ["12 dumplings", "hot and sour soup"])], 2),
-        ("Street coffee stand", [("coffee", 60, 150, ["latte", "americano", "pour-over"])], 3),
-        ("Coffee beans", [("coffee", 380, 520, ["half pound"])], 0.4),
-        ("Farmers market", [("groceries", 180, 520, ["greens, eggs", "pork, tofu", "fruit"])], 3),
-        ("General store", [("household", 40, 160, ["bin bags", "sponges", "batteries"])], 0.7),
-        ("Supermarket", [("groceries", 150, 480, ["milk, bread", "chicken, greens", "rice 2kg"])], 2.5),
-        ("Drugstore", [("household", 90, 360, ["shampoo", "toothpaste x2", "tissue"])], 1),
-        ("Bus card top-up", [("transport", 200, 500, [""])], 0.8),
-        ("Taxi", [("transport", 150, 320, ["to the station", "ride home"])], 0.5),
-        ("Bike shop", [("transport", 100, 600, ["flat tyre", "brake pads"])], 0.2),
-        ("Hardware store", [("household", 60, 450, ["light bulb", "extension cord", "screwdriver"])], 0.6),
-        ("Night market", [("fun", 120, 400, ["fried chicken, bubble tea", "ring toss"])], 1.2),
-        ("Bookshop", [("fun", 220, 480, ["novel", "magazine", "notebook"])], 0.5),
-        ("Cinema", [("fun", 280, 340, ["movie ticket"])], 0.4),
-        ("Pharmacy", [("health", 80, 380, ["cold medicine", "plasters", "vitamins"])], 0.4),
-        ("Clinic", [("health", 150, 250, ["registration fee"])], 0.3),
+        ("Corner diner", [("breakfast", 8, 14, ["eggs and toast", "pancakes", "breakfast burrito"])], 5),
+        ("Bakery", [("breakfast", 3, 9, ["croissant", "bagel with cream cheese", "sourdough loaf"])], 3),
+        ("Sandwich deli", [("lunch", 9, 14, ["turkey club", "BLT", "soup and half sandwich"])], 5),
+        ("Taco truck", [("lunch", 8, 13, ["three tacos", "burrito bowl"])], 2),
+        ("Noodle bar", [("lunch", 12, 18, ["ramen", "pad thai"])], 1.5),
+        ("Coffee shop", [("coffee", 3, 6, ["latte", "americano", "flat white"])], 4),
+        ("Coffee roaster", [("coffee", 14, 19, ["12 oz beans"])], 0.4),
+        ("Farmers market", [("groceries", 15, 45, ["vegetables, eggs", "berries, honey", "cheese, bread"])], 3),
+        ("Corner grocery", [("groceries", 8, 35, ["milk, cereal", "pasta, tomatoes", "chicken, salad"])], 2.5),
+        ("Pharmacy", [("household", 5, 22, ["shampoo", "toothpaste", "paper towels"])], 1),
+        ("Dollar store", [("household", 3, 12, ["bin bags", "sponges", "batteries"])], 0.7),
+        ("Transit card top-up", [("transport", 20, 40, [""])], 0.8),
+        ("Taxi", [("transport", 12, 28, ["to the station", "ride home"])], 0.5),
+        ("Bike shop", [("transport", 10, 45, ["flat tire", "brake pads"])], 0.2),
+        ("Hardware store", [("household", 5, 35, ["light bulbs", "extension cord", "screwdriver set"])], 0.6),
+        ("Flea market", [("fun", 5, 30, ["vinyl record", "old postcards", "plant pot"])], 0.8),
+        ("Bookstore", [("fun", 12, 28, ["paperback", "magazine", "notebook"])], 0.5),
+        ("Movie theater", [("fun", 12, 16, ["ticket"])], 0.4),
+        ("Pub", [("fun", 7, 24, ["two pints", "pint and fries"])], 1.2),
+        ("Laundromat", [("household", 4, 8, ["wash and dry"])], 1.5),
+        ("Walk-in clinic", [("health", 20, 40, ["copay"])], 0.3),
     ],
 }
 # 一次買很多樣的採購：同一科目多個細目，用來示範查帳的細目收合
@@ -72,10 +79,10 @@ HAULS = {
     "zh": ("家具店採購", "household", [("磁吸式調味料架", 299), ("深盤 x2", 398), ("湯杯 x2", 358), ("鍋蓋置架", 399),
                                    ("收納盒 x3", 447), ("抱枕套", 249), ("砧板", 329), ("掛勾 x4", 196)],
            ("groceries", "餅乾", 120)),
-    "en": ("Furniture store haul", "household", [("magnetic spice rack", 299), ("deep plates x2", 398), ("soup cups x2", 358),
-                                                 ("pot lid holder", 399), ("storage boxes x3", 447), ("cushion cover", 249),
-                                                 ("cutting board", 329), ("hooks x4", 196)],
-           ("groceries", "biscuits", 120)),
+    "en": ("Home goods store", "household", [("spice rack", 15), ("dinner plates x2", 24), ("mugs x2", 18),
+                                             ("pot lid holder", 12), ("storage boxes x3", 21), ("cushion cover", 14),
+                                             ("cutting board", 19), ("wall hooks x4", 8)],
+           ("groceries", "snacks", 6)),
 }
 
 
@@ -94,7 +101,7 @@ def main():
 
     session = Session(uri, gnucash.SessionOpenMode.SESSION_NORMAL_OPEN)
     book = session.book
-    twd = book.get_table().lookup("CURRENCY", "TWD")
+    currency = book.get_table().lookup("CURRENCY", CURRENCY[lang])
     guid = {}
 
     def add(parent, key, kind, placeholder=False):
@@ -102,7 +109,7 @@ def main():
         acct.BeginEdit()
         acct.SetName(names[key])
         acct.SetType(kind)
-        acct.SetCommodity(twd)
+        acct.SetCommodity(currency)
         acct.SetPlaceholder(placeholder)
         parent.append_child(acct)
         acct.CommitEdit()
@@ -137,7 +144,7 @@ def main():
     while day < today:
         for desc, parts, per_month in TEMPLATES[lang]:
             if rng.random() < per_month / 30:
-                record(day, desc, [{"account": guid[k], "amount": rng.randrange(lo, hi + 1, 5), "memo": rng.choice(memos)}
+                record(day, desc, [{"account": guid[k], "amount": rng.randrange(lo, hi + 1, STEP[lang]), "memo": rng.choice(memos)}
                                    for k, lo, hi, memos in parts])
         # 大約每四個月一次，另外固定在六天前放一筆，讓它出現在最近的紀錄裡
         if rng.random() < 0.25 / 30 or day == today - dt.timedelta(days=6):
@@ -149,10 +156,10 @@ def main():
 
     tx = Transaction(book)
     tx.BeginEdit()
-    tx.SetCurrency(twd)
+    tx.SetCurrency(currency)
     tx.SetDate(start.day, start.month, start.year)
     tx.SetDescription(names["opening"])
-    for acct, amount in ((wallet, total + 1840), (opening, -(total + 1840))):
+    for acct, amount in ((wallet, total + CUSHION[lang]), (opening, -(total + CUSHION[lang]))):
         split = Split(book)
         split.SetParent(tx)
         split.SetAccount(acct)
@@ -162,7 +169,7 @@ def main():
     session.end()
     session.destroy()
 
-    write_entries(path, entries, "TWD")
+    write_entries(path, entries, CURRENCY[lang])
     print("%s: %d transactions" % (path, len(entries) + 1))
 
 

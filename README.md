@@ -182,6 +182,7 @@ npm run dev            # http://127.0.0.1:8787，DEV_IDENTITY 只在 localhost �
 ```
 
 `tools/make_demo_book.py <路徑> [zh|en]` 會建一本虛構的示範帳本（介紹頁的截圖就是用它拍的）。
+`zh` 是台幣與台灣的日常店家；`en` 是美元與歐美常見的店家，設定檔要加 `"currency": "USD"`。
 
 把設定檔的 `api_base` 指到 `http://127.0.0.1:8787`、`book` 指到帳本的**副本**
 （`DCASH_CONFIG=/path/to/test-config.json sync/dcash-sync run`），就能整套測試。
