@@ -24,6 +24,8 @@ const state = {
   outbox: [],          // 還沒送上伺服器的條目
   status: null,
   serverNow: null,
+  loaded: false,       // 這次開啟後是否已經向伺服器確認過；之前畫面上的是上次的狀態
+  progress: null,      // 下載歷史資料的進度 [已完成, 總數]
   authExpired: false,
   offline: false,
   editingId: null,
@@ -164,6 +166,10 @@ async function refresh() {
   state.entries = boot.entries;
   state.status = boot.status;
   state.serverNow = boot.now;
+  state.loaded = true;
+  // 記住最後看到的狀態，下次開啟先顯示它，不會閃過「還沒同步」
+  try { localStorage.setItem("dcash.boot", JSON.stringify({ status: boot.status, entries: boot.entries })); } catch { /* 存不下就算了 */ }
+  renderAll();
 
   if (boot.meta_hash && boot.meta_hash !== state.metaHash) {
     const meta = await api("GET", "/api/meta");
@@ -173,8 +179,9 @@ async function refresh() {
     renderPay();
   }
   let changed = false;
-  for (const [key, hash] of Object.entries(boot.chunks)) {
-    if (state.chunks.get(key)?.hash === hash) continue;
+  const stale = Object.entries(boot.chunks).filter(([key, hash]) => state.chunks.get(key)?.hash !== hash);
+  for (const [i, [key, hash]] of stale.entries()) {
+    if (stale.length > 1) { state.progress = [i, stale.length]; renderBanner(); }
     const chunk = { hash, txs: await api("GET", "/api/chunk/" + key) };
     await idb.set("chunk:" + key, chunk);
     state.chunks.set(key, chunk);
@@ -186,6 +193,7 @@ async function refresh() {
     state.chunks.delete(key);
     changed = true;
   }
+  state.progress = null;
   if (changed || !state.rows.length) rebuildRows();
   renderAll();
 }
@@ -239,7 +247,8 @@ function renderBanner() {
   else if (state.offline) add(t("bannerOffline"));
   if (state.outbox.length) add(t("bannerOutbox", state.outbox.length));
   if (!state.authExpired && !state.offline) {
-    if (!st) add(t("bannerNeverSynced"));
+    if (state.progress) add(t("loadingHistory", state.progress[0], state.progress[1]));
+    if (!st) { if (state.loaded) add(t("bannerNeverSynced")); }
     else if (!st.ok) add(t("bannerSyncFailed", ago(st.at), st.error || t("unknownError")));
     else if (waiting && st.skipped && st.skipped.length) add(t("bannerSkipped", waiting, reasons(st.skipped)));
     else if (waiting && Date.now() - Date.parse(st.at) > 7 * 86400e3) add(t("bannerStale", waiting, t("days", Math.round((Date.now() - Date.parse(st.at)) / 86400e3))));
@@ -486,7 +495,7 @@ function renderSearch() {
   }
   $("#q-summary").textContent = state.rows.length
     ? t("searchSummary", hits.length.toLocaleString(), money(Math.round(total))) + (foreign ? t("searchForeign", foreign) : "")
-    : t("noHistory");
+    : t(state.loaded && !state.progress ? "noHistory" : "loading");
   const yearBox = $("#q-years");
   yearBox.hidden = !tokens.length || years.size < 2;
   yearBox.querySelector("ul").replaceChildren(
@@ -515,7 +524,7 @@ const STATUS_LABEL = {
 function renderInbox() {
   const st = state.status;
   const box = $("#sync-status");
-  if (!st) box.textContent = t("statusNever");
+  if (!st) box.textContent = t(state.loaded ? "statusNever" : "loading");
   else {
     const parts = [t("statusLast", ago(st.at)) + (st.host ? " (" + st.host + ")" : "")];
     if (!st.ok) parts.push(t("statusFailed", st.error || ""));
@@ -526,7 +535,7 @@ function renderInbox() {
 
   const items = allInbox();
   const list = $("#inbox-list");
-  if (!items.length) return list.replaceChildren(el("li", "muted", t("inboxEmpty")));
+  if (!items.length) return list.replaceChildren(el("li", "muted", t(state.loaded ? "inboxEmpty" : "loading")));
   list.replaceChildren(...items.map((e) => {
     const li = el("li", e.status === "synced" ? "done" : "");
     const total = e.splits.reduce((sum, s) => sum + s.amount, 0);
@@ -602,6 +611,10 @@ function applyLanguage() {
 
 async function main() {
   loadOutbox();
+  try {
+    const last = JSON.parse(localStorage.getItem("dcash.boot") || "null");
+    if (last) { state.status = last.status; state.entries = last.entries || []; }
+  } catch { /* 沒有上次的狀態 */ }
   i18n.applyStatic();
   $("#lang-toggle").textContent = t("switchTo");
   $("#f-date").value = today();
