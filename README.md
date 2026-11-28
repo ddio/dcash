@@ -66,7 +66,7 @@ GnuCash 只有桌面版，現金花費很容易忘記記。dcash 讓你：
 
 帳本只會在 GnuCash 或同步腳本裡變動，所以不需要定時執行。`sync/gnucash-with-dcash` 是 GnuCash 的啟動包裝：
 
-- **開啟 GnuCash 前**：把手機記的帳寫進帳本（有條目時約半分鐘，會跳通知；沒有的話一兩秒）。
+- **開啟 GnuCash 前**：把手機記的帳寫進帳本（有條目時約半分鐘，期間會顯示進度視窗；沒有的話一兩秒）。
 - **關閉 GnuCash 後**：上傳更新過的快照與錢包餘額；GnuCash 開著期間手機新記的帳也在這時入帳。
 
 同步失敗或沒網路都不會擋住 GnuCash 開啟（API 逾時 10 秒），紀錄在 `~/.local/state/dcash/sync.log`。

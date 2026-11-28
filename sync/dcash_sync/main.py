@@ -201,7 +201,7 @@ def announce(cfg, text: str) -> None:
     """進度通知：開 GnuCash 前在入帳時，讓使用者知道為什麼要等。"""
     log(text)
     if cfg["notify"] and shutil.which("notify-send"):
-        subprocess.run(["notify-send", "-u", "low", _("dcash 同步"), text], check=False)
+        subprocess.run(["notify-send", "-u", "normal", _("dcash 同步"), text], check=False)
 
 
 def notify(cfg, state, key: str, text: str) -> None:

@@ -5,10 +5,31 @@
 DIR=$(dirname "$(readlink -f "$0")")
 LOG="${XDG_STATE_HOME:-$HOME/.local/state}/dcash/sync.log"
 mkdir -p "$(dirname "$LOG")"
-[ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -gt 1000000 ] && mv "$LOG" "$LOG.old"
+[ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1000000 ] && mv "$LOG" "$LOG.old"
 
 echo "== $(date '+%F %T') 開啟前" >> "$LOG"
-"$DIR/dcash-sync" --http-timeout 10 run >> "$LOG" 2>&1
+"$DIR/dcash-sync" --http-timeout 10 run >> "$LOG" 2>&1 &
+sync_pid=$!
+
+# 沒有待入帳的條目時一兩秒就結束；超過 2 秒代表正在寫帳本（要載入整本帳，約半分鐘），
+# 這時顯示進度視窗，內容是同步紀錄的最新一行，免得看起來像沒反應。
+n=0
+while kill -0 "$sync_pid" 2>/dev/null && [ "$n" -lt 20 ]; do sleep 0.1; n=$((n + 1)); done
+if kill -0 "$sync_pid" 2>/dev/null && command -v zenity >/dev/null 2>&1; then
+  case "${LC_ALL:-${LC_MESSAGES:-$LANG}}" in
+    zh*) MSG="正在把手機記的帳寫進帳本，完成後會開啟 GnuCash…" ;;
+    *) MSG="Writing phone entries into the book. GnuCash opens when this is done…" ;;
+  esac
+  (
+    while kill -0 "$sync_pid" 2>/dev/null; do
+      tail -n 1 "$LOG" | sed -n 's/^[0-9:]\{8\} \(.*\)$/# '"$MSG"'\\n\1/p'
+      sleep 0.5
+    done
+    echo 100
+  ) | zenity --progress --pulsate --no-cancel --auto-close --width 420 \
+      --title "dcash" --text "$MSG" 2>/dev/null &
+fi
+wait "$sync_pid"
 
 /usr/bin/gnucash "$@"
 rc=$?
