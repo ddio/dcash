@@ -585,9 +585,16 @@ async function removeEntry(e, button) {
 
 // ---- 安裝到主畫面 -------------------------------------------------------
 // 只在「還沒安裝」時出現：已經從主畫面開啟（standalone）就不顯示。
-// Android／桌面 Chrome 會在可安裝且尚未安裝時送出 beforeinstallprompt，可以直接跳安裝視窗；
-// iOS 沒有這個機制，只能提示使用者自己從分享選單加入。
+// Chrome 系瀏覽器會在可安裝且尚未安裝時送出 beforeinstallprompt，可以直接跳安裝視窗；
+// 其他手機瀏覽器（iOS Safari、Firefox 等）沒有這個機制，只能提示使用者從選單加入。
 let installEvent = null;
+let installedAlready = false;     // Chrome 能告訴我們這個 app 是否已經裝在這台裝置上
+let hintReady = false;            // 等幾秒再顯示文字提示，免得在安裝按鈕出現前先閃一下
+const isAndroid = /android/i.test(navigator.userAgent);
+setTimeout(() => { hintReady = true; renderInstall(); }, 3000);
+if (navigator.getInstalledRelatedApps) {
+  navigator.getInstalledRelatedApps().then((apps) => { installedAlready = apps.length > 0; renderInstall(); }).catch(() => {});
+}
 const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
@@ -598,9 +605,10 @@ function renderInstall() {
   let dismissed = false;
   try { dismissed = localStorage.getItem("dcash.installDismissed") === "1"; } catch { /* 當作沒按過 */ }
   const box = $("#install");
-  box.hidden = isStandalone() || dismissed || !(installEvent || isIos);
+  const hint = hintReady && (isIos || isAndroid);
+  box.hidden = isStandalone() || dismissed || installedAlready || !(installEvent || hint);
   if (box.hidden) return;
-  $("#install-text").textContent = t(installEvent ? "installText" : "installIos");
+  $("#install-text").textContent = t(installEvent ? "installText" : isIos ? "installIos" : "installMenu");
   $("#install-btn").hidden = !installEvent;
 }
 

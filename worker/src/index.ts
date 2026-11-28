@@ -305,7 +305,20 @@ async function route(req: Request, env: Env): Promise<Response> {
   // 登入過期時前端把整頁導到 /login，讓 Access 重新驗證後再回首頁
   if (path === "/login") return Response.redirect(url.origin + "/", 302);
   if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "method_not_allowed");
+  if (path === "/manifest.webmanifest") return manifest(req, env, url);
   return env.ASSETS.fetch(req);
+}
+
+// manifest 要用絕對網址指回自己，瀏覽器才能回答「這個 app 是否已經安裝」；
+// 每個人部署的網址不同，所以在這裡補上，不寫死在靜態檔裡。
+async function manifest(req: Request, env: Env, url: URL): Promise<Response> {
+  const res = await env.ASSETS.fetch(req);
+  if (!res.ok) return res;
+  const data = (await res.json()) as Record<string, unknown>;
+  data.related_applications = [{ platform: "webapp", url: url.origin + "/manifest.webmanifest" }];
+  return new Response(JSON.stringify(data), {
+    headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "no-cache" },
+  });
 }
 
 export default {
