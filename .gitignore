@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.dev.vars
+__pycache__/
+*.pyc
+config.json
+.cloudflare.env
+worker/wrangler.toml
