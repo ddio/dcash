@@ -19,6 +19,7 @@ const state = {
   acctName: new Map(), // guid -> 顯示名稱
   chunks: new Map(),   // key -> {hash, txs}
   rows: [],            // 攤平後的查詢列，日期新到舊
+  txs: [],             // 以交易為單位的查詢資料，日期新到舊
   descIndex: [],       // 描述建議
   entries: [],         // 伺服器上的 inbox 條目
   outbox: [],          // 還沒送上伺服器的條目
@@ -112,14 +113,17 @@ function setMeta(meta) {
 }
 
 function rebuildRows() {
-  const rows = [];
-  for (const { txs } of state.chunks.values()) {
-    for (const [d, desc, note, splits, cur] of txs) {
-      for (const [g, amt, memo] of splits) rows.push(makeRow(d, desc, note, g, amt, memo, cur, null));
+  const rows = [], txs = [];
+  for (const chunk of state.chunks.values()) {
+    for (const [d, desc, note, splits, cur] of chunk.txs) {
+      const tx = makeTx(d, desc, note, cur, null, splits.map(([g, amt, memo]) => makeRow(d, desc, note, g, amt, memo, cur, null)));
+      txs.push(tx);
+      rows.push(...tx.splits);
     }
   }
-  rows.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
-  state.rows = rows;
+  const newestFirst = (a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+  state.rows = rows.sort(newestFirst);
+  state.txs = txs.sort(newestFirst);
 
   // 描述建議：同一描述只留最近一次，附上當時的類別
   const seen = new Map();
@@ -136,13 +140,21 @@ function makeRow(d, desc, note, g, amt, memo, cur, pending) {
   return { d, desc, note, g, amt, memo, cur, pending, acct, hay: [desc, note, memo, acct].join("\n").toLowerCase() };
 }
 
-function pendingRows() {
-  const rows = [];
+// 一筆交易和它的所有分錄。hay 涵蓋整筆（描述、備註、每個細目的類別與品項），
+// 所以關鍵字散在不同細目也找得到。
+function makeTx(d, desc, note, cur, pending, splits) {
+  const hay = [desc, note, ...splits.flatMap((s) => [s.memo, s.acct])].join("\n").toLowerCase();
+  return { d, desc, note, cur, pending, splits, hay };
+}
+
+function pendingTxs() {
+  const txs = [];
   for (const e of allInbox()) {
     if (e.status === "synced") continue;   // 已入帳的會出現在快照裡
-    for (const s of e.splits) rows.push(makeRow(e.date, e.description, e.note, s.account, s.amount, s.memo, null, e.status));
+    txs.push(makeTx(e.date, e.description, e.note, null, e.status,
+      e.splits.map((s) => makeRow(e.date, e.description, e.note, s.account, s.amount, s.memo, null, e.status))));
   }
-  return rows;
+  return txs;
 }
 
 function allInbox() {
@@ -171,14 +183,16 @@ async function refresh() {
   try { localStorage.setItem("dcash.boot", JSON.stringify({ status: boot.status, entries: boot.entries })); } catch { /* 存不下就算了 */ }
   renderAll();
 
+  let metaChanged = false;
   if (boot.meta_hash && boot.meta_hash !== state.metaHash) {
     const meta = await api("GET", "/api/meta");
     await idb.set("meta", { hash: boot.meta_hash, meta });
     state.metaHash = boot.meta_hash;
     setMeta(meta);
     renderPay();
+    metaChanged = true;
   }
-  let changed = false;
+  let changed = metaChanged;       // 科目名稱變了，查詢列也要重建
   const stale = Object.entries(boot.chunks).filter(([key, hash]) => state.chunks.get(key)?.hash !== hash);
   for (const [i, [key, hash]] of stale.entries()) {
     if (stale.length > 1) { state.progress = [i, stale.length]; renderBanner(); }
@@ -482,16 +496,24 @@ function renderSearch() {
     d.setMonth(d.getMonth() - months);
     since = d.toLocaleDateString("sv");
   }
-  const source = [...pendingRows(), ...state.rows];
-  const hits = source.filter((r) => r.d >= since && tokens.every((t) => r.hay.includes(t)));
-  hits.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0));
+  // 以交易為單位比對。命中的細目 = 自己就符合全部關鍵字的分錄；
+  // 如果關鍵字是散在不同細目才湊齊的，就把整筆的細目都列出來。
+  const hits = [];
+  for (const tx of [...pendingTxs(), ...state.txs]) {
+    if (tx.d < since || !tokens.every((t) => tx.hay.includes(t))) continue;
+    const own = tx.splits.filter((s) => tokens.every((t) => s.hay.includes(t)));
+    hits.push({ tx, matched: own.length ? own : tx.splits });
+  }
+  hits.sort((a, b) => (a.tx.d < b.tx.d ? 1 : a.tx.d > b.tx.d ? -1 : 0));
 
+  const sum = (splits) => splits.reduce((n, s) => n + s.amt, 0);
   let total = 0, foreign = 0;
   const years = new Map();
-  for (const r of hits) {
-    if (r.cur) { foreign++; continue; }
-    total += r.amt;
-    years.set(r.d.slice(0, 4), (years.get(r.d.slice(0, 4)) || 0) + r.amt);
+  for (const { tx, matched } of hits) {
+    if (tx.cur) { foreign++; continue; }
+    const amount = sum(matched);
+    total += amount;
+    years.set(tx.d.slice(0, 4), (years.get(tx.d.slice(0, 4)) || 0) + amount);
   }
   $("#q-summary").textContent = state.rows.length
     ? t("searchSummary", hits.length.toLocaleString(), money(Math.round(total))) + (foreign ? t("searchForeign", foreign) : "")
@@ -499,20 +521,39 @@ function renderSearch() {
   const yearBox = $("#q-years");
   yearBox.hidden = !tokens.length || years.size < 2;
   yearBox.querySelector("ul").replaceChildren(
-    ...[...years].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([y, sum]) => el("li", null, y + "　" + money(Math.round(sum)))));
+    ...[...years].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([y, amount]) => el("li", null, y + "　" + money(Math.round(amount)))));
 
-  const list = $("#q-results");
-  list.replaceChildren(...hits.slice(0, state.shown).map((r) => {
-    const li = el("li");
-    const top = el("div", "item-top");
-    top.append(el("span", "desc", r.desc || t("noDesc")), el("span", "amt", money(r.amt, r.cur)));
-    const sub = el("div", "item-sub");
-    if (r.pending) sub.append(el("span", "tag warn", t("stPending")));
-    sub.append([r.d, r.acct, r.memo, r.note].filter(Boolean).join(" · "));
-    li.append(top, sub);
-    return li;
-  }));
+  $("#q-results").replaceChildren(...hits.slice(0, state.shown).map(renderHit));
   $("#q-more").hidden = hits.length <= state.shown;
+}
+
+function renderHit({ tx, matched }) {
+  const li = el("li");
+  const single = tx.splits.length === 1;
+  const top = el("div", "item-top");
+  top.append(el("span", "desc", tx.desc || t("noDesc")), el("span", "amt", money(matched.reduce((n, s) => n + s.amt, 0), tx.cur)));
+  const sub = el("div", "item-sub");
+  if (tx.pending) sub.append(el("span", "tag warn", t("stPending")));
+  sub.append([tx.d, single && tx.splits[0].acct, single && tx.splits[0].memo, tx.note].filter(Boolean).join(" · "));
+  li.append(top, sub);
+  if (single) return li;
+
+  // 多筆合一的交易：列出細目。沒命中的細目先收起來，點一下展開
+  const items = el("ul", "items");
+  const line = (s, dim) => {
+    const row = el("li", dim ? "dim" : "");
+    row.append(el("span", null, [s.acct, s.memo].filter(Boolean).join(" · ")), el("span", "amt", money(s.amt, tx.cur)));
+    return row;
+  };
+  items.append(...matched.map((s) => line(s, false)));
+  const rest = tx.splits.filter((s) => !matched.includes(s));
+  if (rest.length) {
+    const more = el("li", "more", t("otherItems", rest.length, money(rest.reduce((n, s) => n + s.amt, 0), tx.cur)));
+    more.addEventListener("click", () => more.replaceWith(...rest.map((s) => line(s, true))));
+    items.append(more);
+  }
+  li.append(items);
+  return li;
 }
 
 // ---- 待入帳 -------------------------------------------------------------

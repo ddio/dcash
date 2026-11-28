@@ -89,3 +89,10 @@ dialog { width: 100%; max-width: 640px; height: 100%; max-height: 100%; margin: 
 
 #install { margin-top: 16px; }
 #install .primary { flex: 0 0 auto; }
+
+.items { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--line); font-size: 14.5px; }
+.list .items li { display: flex; justify-content: space-between; gap: 10px; background: transparent; border: 0; border-radius: 0; padding: 3px 0; margin: 0; }
+.items li span:first-child { overflow-wrap: anywhere; }
+.items .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.items li.dim { color: var(--muted); }
+.items li.more { color: var(--accent); cursor: pointer; padding-top: 6px; }
