@@ -125,12 +125,14 @@ function rebuildRows() {
   state.rows = rows.sort(newestFirst);
   state.txs = txs.sort(newestFirst);
 
-  // 描述建議：同一描述只留最近一次，附上當時的類別
+  // 描述建議：同一描述只留最近一筆交易。那筆只有一個支出項目時，選用建議會帶入它的類別與金額；
+  // 多個項目的不帶入（每次買的組合通常不同）。
   const seen = new Map();
-  for (const r of rows) {
-    const hit = seen.get(r.desc);
-    if (hit) hit.count++;
-    else if (r.desc) seen.set(r.desc, { desc: r.desc, lower: r.desc.toLowerCase(), g: r.g, d: r.d, count: 1 });
+  for (const tx of state.txs) {
+    if (!tx.desc || seen.has(tx.desc)) continue;
+    const one = tx.splits.length === 1 ? tx.splits[0] : null;
+    seen.set(tx.desc, { desc: tx.desc, lower: tx.desc.toLowerCase(), d: tx.d, items: tx.splits.length,
+      g: one ? one.g : null, amt: one && !tx.cur && one.amt > 0 ? one.amt : null });
   }
   state.descIndex = [...seen.values()];
 }
@@ -427,15 +429,24 @@ function suggestDesc() {
     .sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 6);
   for (const h of hits) {
     const li = el("li");
-    li.append(el("span", null, h.desc), el("small", null, state.acctName.get(h.g) || ""));
+    const hint = h.g
+      ? [state.acctName.get(h.g), h.amt == null ? null : money(h.amt)].filter(Boolean).join(" ")
+      : t("itemCount", h.items);
+    li.append(el("span", null, h.desc), el("small", null, hint));
     li.addEventListener("pointerdown", (ev) => {
       ev.preventDefault();
       $("#f-desc").value = h.desc;
       box.hidden = true;
       const rows = document.querySelectorAll("#splits .split");
+      const amt = rows[0] && rows[0].querySelector(".amt");
+      // 只在表單還沒動過時帶入，不蓋掉已經選好的類別或填好的金額
+      const untouched = rows.length === 1 && !rows[0].querySelector(".acct").dataset.g && !amt.value;
       const usable = state.meta && state.meta.expense.some((a) => a.g === h.g && a.sel);
-      if (rows.length === 1 && !rows[0].querySelector(".acct").dataset.g && usable) rows[0].setAcct(h.g);
-      (rows[0] && rows[0].querySelector(".amt")).focus();
+      if (untouched && usable) {
+        rows[0].setAcct(h.g);
+        if (h.amt != null) { amt.value = h.amt; updateTotal(); }
+      }
+      if (amt) { amt.focus(); amt.select(); }
     });
     box.append(li);
   }
