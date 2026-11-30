@@ -433,8 +433,10 @@ function suggestDesc() {
       ? [state.acctName.get(h.g), h.amt == null ? null : money(h.amt)].filter(Boolean).join(" ")
       : t("itemCount", h.items);
     li.append(el("span", null, h.desc), el("small", null, hint));
-    li.addEventListener("pointerdown", (ev) => {
-      ev.preventDefault();
+    // 按下時只擋住描述欄失焦；等 click 才動作。若在按下時就收起清單，
+    // 觸控裝置隨後的 click 會落在清單底下的「選類別」按鈕上，誤開類別選單。
+    li.addEventListener("pointerdown", (ev) => ev.preventDefault());
+    li.addEventListener("click", () => {
       $("#f-desc").value = h.desc;
       box.hidden = true;
       const rows = document.querySelectorAll("#splits .split");
@@ -462,6 +464,9 @@ function openPicker(cb) {
   $("#picker-q").value = "";
   renderPicker();
   $("#picker").showModal();
+  $("#picker-list").scrollTop = 0;
+  // 讓手機的「返回」鍵關掉選單，而不是離開頁面
+  history.pushState({ picker: true }, "");
 }
 
 function renderPicker() {
@@ -734,9 +739,13 @@ async function main() {
   $("#add-split").addEventListener("click", () => addSplit().querySelector(".acct").click());
   $("#cancel-edit").addEventListener("click", () => resetForm(false));
   $("#f-desc").addEventListener("input", suggestDesc);
-  $("#f-desc").addEventListener("blur", () => ($("#desc-suggest").hidden = true));
+  // 晚一點才收起：太早收的話，點建議的那一下會落到底下的元件
+  $("#f-desc").addEventListener("blur", () => setTimeout(() => ($("#desc-suggest").hidden = true), 200));
   $("#picker-q").addEventListener("input", renderPicker);
   $("#picker-close").addEventListener("click", () => $("#picker").close());
+  $("#picker-cancel").addEventListener("click", () => $("#picker").close());
+  $("#picker").addEventListener("close", () => { if (history.state && history.state.picker) history.back(); });
+  addEventListener("popstate", () => { if ($("#picker").open) $("#picker").close(); });
   let timer;
   $("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { state.shown = 100; renderSearch(); }, 120); });
   $("#q-range").addEventListener("change", () => { state.shown = 100; renderSearch(); });
