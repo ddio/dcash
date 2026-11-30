@@ -157,6 +157,10 @@ By default only CASH-type accounts can be chosen as the paying account, and only
 balances are uploaded. Add others to `pay_accounts` / `balance_accounts` only if the
 user asks.
 
+Categories are the book's expense accounts. If the user also wants to record money
+they advance for others (a receivable) or similar, add those account names to
+`extra_accounts`; their splits are then uploaded too.
+
 Tell the user what gets uploaded: every split in an expense account (date,
 description, notes, account, amount) and the balance of the chosen cash accounts.
 Nothing about income, investments or other asset balances.

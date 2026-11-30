@@ -30,6 +30,10 @@ EN = {
     "pay_accounts 的科目不可用（需為 %s、非佔位、非隱藏的資產或負債）：%s":
         "Account in pay_accounts cannot be used (must be a %s asset or liability, "
         "not a placeholder, not hidden): %s",
+    "extra_accounts 裡找不到科目：%s": "Account in extra_accounts not found: %s",
+    "extra_accounts 的科目不可用（需為 %s、非佔位、非隱藏，且不是支出或收入科目）：%s":
+        "Account in extra_accounts cannot be used (must be a %s account that is not a placeholder, "
+        "not hidden, and not an expense or income account): %s",
     "沒有可用的付款科目，請在設定檔填 pay_accounts":
         "No usable paying account. Set pay_accounts in the config file",
     "default_pay_account 不在 pay_accounts 裡": "default_pay_account is not in pay_accounts",

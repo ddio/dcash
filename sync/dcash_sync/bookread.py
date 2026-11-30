@@ -124,6 +124,15 @@ class BookReader:
         expense.sort(key=lambda x: x["n"])
 
         by_name = {a["name"]: g for g, a in accts.items()}
+        # 額外類別：支出以外的科目（例如代墊款的應收帳款），和支出類別一樣可以選、也會進快照
+        for name in cfg.get("extra_accounts") or []:
+            g = by_name.get(name)
+            if not g:
+                raise SystemExit(_("extra_accounts 裡找不到科目：%s") % name)
+            if not usable(accts[g]) or accts[g]["type"] in ("EXPENSE", "INCOME", "ROOT"):
+                raise SystemExit(_("extra_accounts 的科目不可用（需為 %s、非佔位、非隱藏，且不是支出或收入科目）：%s")
+                                 % (cur, name))
+            expense.append({"g": g, "n": ":".join(name.split(":")[-2:]), "sel": True, "x": 1})
         if cfg["pay_accounts"]:
             pay = []
             for name in cfg["pay_accounts"]:
@@ -173,8 +182,12 @@ class BookReader:
         return int(total) if total.denominator == 1 else round(float(total), 2)
 
     # ---- 快照 -----------------------------------------------------------
-    def snapshot_chunks(self, base_currency: str) -> dict:
-        """key -> (hash, body)。每年一塊，內容是含支出分錄的交易。"""
+    def snapshot_chunks(self, base_currency: str, extra=()) -> dict:
+        """key -> (hash, body)。每年一塊，內容是含支出分錄的交易。
+
+        extra 是額外類別科目的 guid；它們的分錄和支出分錄一樣收進快照。
+        """
+        extra = sorted(set(extra))
         notes = dict(self.db.execute(
             "SELECT obj_guid, string_val FROM slots WHERE name = 'notes'"
             " AND string_val IS NOT NULL AND string_val != ''"))
@@ -184,8 +197,8 @@ class BookReader:
             " FROM splits s JOIN transactions t ON t.guid = s.tx_guid"
             " JOIN accounts a ON a.guid = s.account_guid"
             " LEFT JOIN commodities c ON c.guid = t.currency_guid"
-            " WHERE a.account_type = 'EXPENSE'"
-            " ORDER BY t.post_date, t.guid, s.guid")
+            " WHERE a.account_type = 'EXPENSE' OR s.account_guid IN (%s)"
+            " ORDER BY t.post_date, t.guid, s.guid" % ",".join("?" * len(extra)), extra)
         by_year = {}
         current, current_guid = None, None
         for guid, post, desc, cur, acct, num, denom, memo in rows:

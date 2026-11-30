@@ -149,6 +149,7 @@ sed "s|^Exec=gnucash %f|Exec=$PWD/sync/gnucash-with-dcash %f|" \
 | `currency` | `TWD` | 記帳幣別；只有這個幣別的科目可選 |
 | `pay_accounts` | 所有該幣別的 CASH 科目 | 可當付款來源的科目全名清單 |
 | `default_pay_account` | 清單第一個 | 表單預設的付款來源 |
+| `extra_accounts` | `[]` | 支出以外、也要能選成類別的科目全名清單，例如幫人代墊的應收帳款。這些科目的分錄也會進快照、可以查詢 |
 | `balance_accounts` | 付款科目中的 CASH 類 | 要在網頁顯示餘額的科目全名清單；`[]` = 都不顯示 |
 | `quiet_seconds` | 120 | 帳本檔案要靜止多久才寫入 |
 | `max_amount` | 200000 | 單一分錄金額上限 |
@@ -164,7 +165,7 @@ sed "s|^Exec=gnucash %f|Exec=$PWD/sync/gnucash-with-dcash %f|" \
 - 網頁身分只能讀快照、寫 inbox；`/sync/*` 只接受 service token。
 - 雲端資料不被信任：桌機入帳前會重新驗證每一筆，科目必須在帳本實際存在的白名單內。
   即使雲端被攻破，最壞情況是多出幾筆有標記、可從備份還原的支出。
-- 快照只包含支出科目的分錄（日期、描述、備註、科目、金額），不含收入、投資。
+- 快照只包含支出科目（以及你在 `extra_accounts` 指定的科目）的分錄（日期、描述、備註、科目、金額），不含收入、投資。
 - 資產餘額只上傳 `balance_accounts` 指定的科目（預設只有現金錢包）。
 - 變更類請求檢查 Origin；嚴格 CSP、不載入第三方資源；預覽網址關閉。
 

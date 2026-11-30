@@ -40,6 +40,7 @@ def _add_accounts(book):
     root = book.get_root_account()
     assets = add(root, "資產", gnucash.ACCT_TYPE_ASSET, placeholder=True)
     add(assets, "錢包", gnucash.ACCT_TYPE_CASH)
+    add(assets, "代墊款", gnucash.ACCT_TYPE_ASSET)
     expense = add(root, "支出", gnucash.ACCT_TYPE_EXPENSE, placeholder=True)
     add(expense, "飲食", gnucash.ACCT_TYPE_EXPENSE)
     add(expense, "交通", gnucash.ACCT_TYPE_EXPENSE)
@@ -58,7 +59,7 @@ def _account_count(path):
 
 
 def make_book(path):
-    """用 bindings 建一本有 5 個科目的測試帳本。
+    """用 bindings 建一本有 6 個科目的測試帳本。
 
     建新帳本的寫法在 GnuCash 4.8 與 5.x 不相容，所以兩種都試，以 SQL 讀得到科目為準：
     - 5.x：在新帳本的工作階段裡建好科目，再整本存一次。
@@ -98,7 +99,7 @@ def make_book(path):
             build()
         except gnucash.GnuCashBackendException:
             pass
-        if _account_count(path) == 5:
+        if _account_count(path) == 6:
             return
     raise RuntimeError("cannot build a test book with this GnuCash version")
 
@@ -135,6 +136,25 @@ class RoundTrip(unittest.TestCase):
         self.assertEqual(meta["pay"][0]["bal"], 0)
         selectable = sorted(a["n"] for a in meta["expense"] if a["sel"])
         self.assertEqual(selectable, ["支出:交通", "支出:飲食"])      # 佔位科目不可選
+
+    def test_1b_extra_accounts(self):
+        """extra_accounts 的科目可以選成類別，分錄也會進快照（test_2 之前執行，帳本還是空的）。"""
+        cfg = dict(CFG, extra_accounts=["資產:代墊款"])
+        reader = BookReader(self.path)
+        try:
+            meta = reader.build_meta(cfg)
+            extra = [a for a in meta["expense"] if a.get("x")]
+            self.assertEqual([(a["n"], a["sel"]) for a in extra], [("資產:代墊款", True)])
+            entry = {"id": "99999999-2222-4333-8444-555555555555", "date": dt.date.today().isoformat(),
+                     "description": "代買便當", "note": "", "pay_account": meta["default_pay"],
+                     "splits": [{"account": extra[0]["g"], "amount": 120, "memo": ""}]}
+            self.assertEqual(sync_main.validate_entry(entry, meta, cfg), "")
+            self.assertEqual(sync_main.validate_entry(entry, self.meta(), CFG), "account_not_allowed")
+            self.assertEqual(reader.snapshot_chunks("TWD", sync_main.extra_guids(meta)), {})
+            with self.assertRaises(SystemExit):
+                reader.build_meta(dict(CFG, extra_accounts=["支出:飲食"]))     # 支出科目不必也不能列
+        finally:
+            reader.close()
 
     def test_2_write_and_read_back(self):
         meta = self.meta()
