@@ -552,6 +552,34 @@ function renderHit({ tx, matched }) {
   if (tx.pending) sub.append(el("span", "tag warn", t("stPending")));
   sub.append([tx.d, single && tx.splits[0].acct, single && tx.splits[0].memo, tx.note].filter(Boolean).join(" · "));
   li.append(top, sub);
+
+  // 點一下標題列展開「全部細項」：和記帳表單一樣一列一項（類別、金額、品項備註），最後是整筆備註。
+  // 再點一下收合。展開的內容等到第一次點開才建立。
+  li.classList.add("hit");
+  let full = null;
+  const toggle = () => {
+    if (!full) {
+      full = el("div", "full");
+      for (const s of tx.splits) {
+        const row = el("div", "fitem");
+        const head = el("div", "line");
+        head.append(el("span", null, s.acct), el("span", "amt", money(s.amt, tx.cur)));
+        row.append(head);
+        if (s.memo) row.append(el("div", "memo", s.memo));
+        full.append(row);
+      }
+      if (tx.splits.length > 1) {
+        const sum = el("div", "line fsum");
+        sum.append(el("span", null, t("total")), el("span", "amt", money(tx.splits.reduce((n, s) => n + s.amt, 0), tx.cur)));
+        full.append(sum);
+      }
+      if (tx.note) full.append(el("div", "memo", tx.note));
+      li.append(full);
+    }
+    li.classList.toggle("open");
+  };
+  top.addEventListener("click", toggle);
+  sub.addEventListener("click", toggle);
   if (single) return li;
 
   // 多筆合一的交易：細目依科目分組，預設收合，點科目那一行展開。

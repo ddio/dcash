@@ -105,3 +105,18 @@ dialog[open] { display: flex; flex-direction: column; gap: 8px; }
 .items .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .items li.dim { color: var(--muted); }
 .items li.more { color: var(--accent); cursor: pointer; padding-top: 6px; }
+
+/* 查帳結果：點標題列展開全部細項 */
+.hit .item-top, .hit .item-sub { cursor: pointer; }
+.hit .item-top .desc::before { content: "▸ "; color: var(--muted); }
+.hit.open .item-top .desc::before { content: "▾ "; }
+.hit .full { display: none; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 14.5px; }
+.hit.open .full { display: block; }
+.hit.open .items { display: none; }
+.full .fitem { padding: 4px 0; }
+.full .line { display: flex; justify-content: space-between; gap: 10px; }
+.full .line span:first-child { overflow-wrap: anywhere; }
+.full .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.full .memo { color: var(--muted); padding: 2px 0 0 16px; overflow-wrap: anywhere; }
+.full .fsum { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; font-weight: 600; }
+.full > .memo { padding: 6px 0 0; }
