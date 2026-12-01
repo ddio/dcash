@@ -30,6 +30,7 @@ const state = {
   authExpired: false,
   offline: false,
   editingId: null,
+  updateReady: false,  // 偵測到新版，但使用者正打到一半
   shown: 100,
 };
 
@@ -271,10 +272,48 @@ function renderBanner() {
   }
   const rejected = state.entries.filter((e) => e.status === "rejected").length;
   if (rejected) add(t("bannerRejected", rejected));
+  if (state.updateReady) add(t("bannerUpdate"), [t("updateNow"), "/"]);
   const b = $("#banner");
   b.replaceChildren(...lines);
   b.hidden = !lines.length;
   $("#inbox-count").textContent = waiting ? String(waiting) : "";
+}
+
+// ---- 新版偵測 -----------------------------------------------------------
+// 回到畫面時重新抓外殼檔案（瀏覽器會用條件式請求，沒變就不重新下載），內容和開啟時不同就是有新版。
+// 手上沒有打到一半的東西就直接重新載入，否則在橫幅提示，由使用者決定何時更新。
+const SHELL_FILES = ["/", "/app.js", "/i18n.js", "/style.css"];
+let shellSig = null;
+let shellCheckedAt = 0;
+
+async function shellSignature() {
+  const parts = [];
+  for (const f of SHELL_FILES) {
+    const res = await fetch(f, { cache: "no-cache" });
+    if (!res.ok) throw new Error("shell " + res.status);
+    const text = await res.text();
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+    parts.push(text.length + ":" + h);
+  }
+  return parts.join(",");
+}
+
+function idle() {
+  const blank = (n) => !n.querySelector(".acct").dataset.g && !n.querySelector(".amt").value && !n.querySelector(".memo").value;
+  return !state.editingId && !$("#f-desc").value && !$("#f-note").value && !$("#q").value
+    && [...$("#splits").children].every(blank) && !document.querySelector("dialog[open]");
+}
+
+async function checkShell() {
+  if (state.updateReady || Date.now() - shellCheckedAt < 60e3) return;
+  shellCheckedAt = Date.now();
+  const sig = await shellSignature();
+  if (!shellSig) { shellSig = sig; return; }
+  if (sig === shellSig) return;
+  if (idle()) { location.reload(); return; }
+  state.updateReady = true;
+  renderBanner();
 }
 
 let toastTimer;
@@ -785,13 +824,18 @@ async function main() {
     renderInstall();
   });
   addEventListener("online", () => refresh().catch(() => {}));
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh().catch(() => {}); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    refresh().catch(() => {});
+    checkShell().catch(() => {});
+  });
 
   try { await loadCache(); } catch (e) { console.warn("讀取本機快取失敗", e); }
   renderPay();
   resetForm(false);
   renderAll();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  checkShell().catch(() => {});
   try { await refresh(); } catch (e) { renderAll(); }
 }
 
