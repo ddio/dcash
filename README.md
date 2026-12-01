@@ -126,7 +126,7 @@ cp sync/config.example.json ~/.config/dcash/config.json
 chmod 600 ~/.config/dcash/config.json     # 裡面有 service token
 $EDITOR ~/.config/dcash/config.json
 
-sync/dcash-sync accounts    # 列出可填進 pay_accounts 的科目（信用卡、電子支付等）
+sync/dcash-sync accounts    # 列出可當付款來源的科目與類型（信用卡、電子支付等）
 sync/dcash-sync check       # 現在能不能寫入
 sync/dcash-sync run         # 第一次會上傳完整快照
 
@@ -147,7 +147,9 @@ sed "s|^Exec=gnucash %f|Exec=$PWD/sync/gnucash-with-dcash %f|" \
 | `api_base` | 必填 | Worker 網址 |
 | `access_client_id` / `access_client_secret` | 必填 | Access service token |
 | `currency` | `TWD` | 記帳幣別；只有這個幣別的科目可選 |
-| `pay_accounts` | 所有該幣別的 CASH 科目 | 可當付款來源的科目全名清單 |
+| `pay_accounts` | `[]` | 可當付款來源的科目全名清單。留空就依下面兩項自動挑 |
+| `pay_account_types` | `["CASH"]` | 自動挑的科目類型，可填 `CASH`、`BANK`、`CREDIT`、`ASSET`、`LIABILITY`。例如 `["CASH", "CREDIT"]` 會列出現金和所有信用卡。只用來分組的科目（有子科目、自己沒記過帳）不列 |
+| `pay_exclude` | `[]` | 自動挑時要跳過的科目：全名含有清單裡任一段文字就不列，例如已停用的卡。在 GnuCash 把科目設成隱藏也有同樣效果 |
 | `default_pay_account` | 清單第一個 | 表單預設的付款來源 |
 | `extra_accounts` | `[]` | 支出以外、也要能選成類別的科目全名清單，例如幫人代墊的應收帳款。這些科目的分錄也會進快照、可以查詢 |
 | `balance_accounts` | 付款科目中的 CASH 類 | 要在網頁顯示餘額的科目全名清單；`[]` = 都不顯示 |

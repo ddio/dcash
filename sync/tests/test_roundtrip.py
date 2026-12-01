@@ -41,6 +41,9 @@ def _add_accounts(book):
     assets = add(root, "資產", gnucash.ACCT_TYPE_ASSET, placeholder=True)
     add(assets, "錢包", gnucash.ACCT_TYPE_CASH)
     add(assets, "代墊款", gnucash.ACCT_TYPE_ASSET)
+    cards = add(root, "負債", gnucash.ACCT_TYPE_CREDIT)        # 分組用，但沒設成佔位
+    add(cards, "常用卡", gnucash.ACCT_TYPE_CREDIT)
+    add(cards, "[停用] 舊卡", gnucash.ACCT_TYPE_CREDIT)
     expense = add(root, "支出", gnucash.ACCT_TYPE_EXPENSE, placeholder=True)
     add(expense, "飲食", gnucash.ACCT_TYPE_EXPENSE)
     add(expense, "交通", gnucash.ACCT_TYPE_EXPENSE)
@@ -59,7 +62,7 @@ def _account_count(path):
 
 
 def make_book(path):
-    """用 bindings 建一本有 6 個科目的測試帳本。
+    """用 bindings 建一本有 9 個科目的測試帳本。
 
     建新帳本的寫法在 GnuCash 4.8 與 5.x 不相容，所以兩種都試，以 SQL 讀得到科目為準：
     - 5.x：在新帳本的工作階段裡建好科目，再整本存一次。
@@ -99,7 +102,7 @@ def make_book(path):
             build()
         except gnucash.GnuCashBackendException:
             pass
-        if _account_count(path) == 6:
+        if _account_count(path) == 9:
             return
     raise RuntimeError("cannot build a test book with this GnuCash version")
 
@@ -153,6 +156,21 @@ class RoundTrip(unittest.TestCase):
             self.assertEqual(reader.snapshot_chunks("TWD", sync_main.extra_guids(meta)), {})
             with self.assertRaises(SystemExit):
                 reader.build_meta(dict(CFG, extra_accounts=["支出:飲食"]))     # 支出科目不必也不能列
+        finally:
+            reader.close()
+
+    def test_1c_pay_account_types(self):
+        """pay_account_types 加上 CREDIT 會列出信用卡；pay_exclude 濾掉停用的、分組用的科目不列；餘額仍只給現金。"""
+        reader = BookReader(self.path)
+        try:
+            meta = reader.build_meta(dict(CFG, pay_account_types=["CASH", "CREDIT"], pay_exclude=["[停用]"]))
+            self.assertEqual([p["n"] for p in meta["pay"]], ["資產:錢包", "負債:常用卡"])
+            self.assertEqual(meta["default_pay"], meta["pay"][0]["g"])
+            self.assertEqual(["bal" in p for p in meta["pay"]], [True, False])
+            both = reader.build_meta(dict(CFG, pay_account_types=["CREDIT"]))
+            self.assertEqual([p["n"] for p in both["pay"]], ["負債:[停用] 舊卡", "負債:常用卡"])
+            with self.assertRaises(SystemExit):
+                reader.build_meta(dict(CFG, pay_account_types=["EXPENSE"]))
         finally:
             reader.close()
 

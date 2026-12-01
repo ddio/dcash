@@ -53,6 +53,10 @@ def _amount(num: int, denom: int):
     return int(f) if f.denominator == 1 else round(float(f), 4)
 
 
+# pay_account_types 可以填的科目類型
+PAY_TYPES = ("CASH", "BANK", "CREDIT", "ASSET", "LIABILITY")
+
+
 class BookReader:
     def __init__(self, path: str):
         self.path = path
@@ -107,7 +111,7 @@ class BookReader:
             out[guid] = {
                 "name": name, "type": r[2],
                 "currency": r[7] if r[6] == "CURRENCY" else None,
-                "hidden": bool(r[4]), "placeholder": bool(r[5]),
+                "hidden": bool(r[4]), "placeholder": bool(r[5]), "parent": r[3],
             }
         # 父科目隱藏時，子科目也視為隱藏
         return out
@@ -144,8 +148,20 @@ class BookReader:
                                      % (cur, name))
                 pay.append({"g": g, "n": name})
         else:
+            # 沒有逐一指定時，依科目類型自動挑：類型照設定的順序，同類型照名稱；名稱含排除字樣的跳過。
+            # 底下有子科目、自己又從沒記過帳的，是用來分組的科目，也跳過。
+            types = cfg.get("pay_account_types") or ["CASH"]
+            bad = [t for t in types if t not in PAY_TYPES]
+            if bad:
+                raise SystemExit(_("pay_account_types 只能填 %s，不能填：%s")
+                                 % ("、".join(PAY_TYPES), "、".join(map(str, bad))))
+            skip = [w for w in cfg.get("pay_exclude") or [] if w]
+            parents = {a["parent"] for a in accts.values()}
+            used = {r[0] for r in self.db.execute("SELECT DISTINCT account_guid FROM splits")}
             pay = sorted(({"g": g, "n": a["name"]} for g, a in accts.items()
-                          if a["type"] == "CASH" and usable(a)), key=lambda x: x["n"])
+                          if a["type"] in types and usable(a) and not any(w in a["name"] for w in skip)
+                          and not (g in parents and g not in used)),
+                         key=lambda x: (types.index(accts[x["g"]]["type"]), x["n"]))
         if not pay:
             raise SystemExit(_("沒有可用的付款科目，請在設定檔填 pay_accounts"))
         default = pay[0]["g"]

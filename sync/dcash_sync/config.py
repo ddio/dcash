@@ -10,7 +10,9 @@ DEFAULTS = {
     "access_client_id": "",       # Cloudflare Access service token
     "access_client_secret": "",
     "currency": "TWD",
-    "pay_accounts": [],           # 可當付款來源的科目全名；留空 = 所有台幣 CASH 科目
+    "pay_accounts": [],           # 可當付款來源的科目全名；留空 = 依下面兩項自動挑
+    "pay_account_types": ["CASH"],  # 自動挑的科目類型，例如加上 CREDIT 就會列出信用卡
+    "pay_exclude": [],            # 自動挑時，全名含有這些字樣的科目跳過（例如已停用的卡）
     "default_pay_account": None,  # 科目全名；留空 = pay_accounts 的第一個
     "extra_accounts": [],          # 支出以外、也要能選成類別的科目全名（例如代墊款的應收帳款）
     "balance_accounts": None,     # 要在網頁顯示餘額的科目全名；None = 付款科目中的 CASH 類
