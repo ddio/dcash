@@ -26,9 +26,9 @@ EN = {
     "帳本裡找不到科目 %s": "Account %s not found in the book",
     "帳本缺少資料表 %s": "The book is missing table %s",
     "資料表 %s 缺少欄位 %s": "Table %s is missing columns %s",
-    "pay_accounts 裡找不到科目：%s": "Account in pay_accounts not found: %s",
-    "pay_accounts 的科目不可用（需為 %s、非佔位、非隱藏的資產或負債）：%s":
-        "Account in pay_accounts cannot be used (must be a %s asset or liability, "
+    "%s 裡找不到科目：%s": "Account in %s not found: %s",
+    "%s 的科目不可用（需為 %s、非佔位、非隱藏的資產或負債）：%s":
+        "Account in %s cannot be used (must be a %s asset or liability, "
         "not a placeholder, not hidden): %s",
     "extra_accounts 裡找不到科目：%s": "Account in extra_accounts not found: %s",
     "extra_accounts 的科目不可用（需為 %s、非佔位、非隱藏，且不是支出或收入科目）：%s":
@@ -62,6 +62,7 @@ EN = {
     "金額超過上限 %s": "amount exceeds the limit of %s",
     "分錄備註不合法": "invalid split memo",
     "總金額必須大於零": "the total must be greater than zero",
+    "分開付款的科目或金額不合法": "invalid accounts or amounts in the split payment",
     "資料格式錯誤": "malformed entry",
     # 自我檢測
     "自我檢測：寫入後鎖沒有釋放": "Self-test: the lock was not released after writing",

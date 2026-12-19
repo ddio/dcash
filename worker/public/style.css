@@ -44,6 +44,12 @@ form { display: grid; gap: 10px; }
 #splits .split:only-child .del { visibility: hidden; }
 .total { text-align: right; font-size: 18px; }
 .total b { font-variant-numeric: tabular-nums; }
+.pay { display: grid; grid-template-columns: 1fr 7.5em auto; gap: 6px; margin-bottom: 8px; }
+.pay select { min-width: 0; }
+.pay .amt { text-align: right; font-variant-numeric: tabular-nums; }
+.pay .del { padding: 6px 10px; }
+#pays:empty { display: none; }
+#pay-rest { text-align: right; }
 
 .suggest { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 0; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 20px rgb(0 0 0 / .18); overflow: hidden; }
 .suggest li { padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }

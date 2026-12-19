@@ -302,7 +302,7 @@ async function shellSignature() {
 function idle() {
   const blank = (n) => !n.querySelector(".acct").dataset.g && !n.querySelector(".amt").value && !n.querySelector(".memo").value;
   return !state.editingId && !$("#f-desc").value && !$("#f-note").value && !$("#q").value
-    && [...$("#splits").children].every(blank) && !document.querySelector("dialog[open]");
+    && [...$("#splits").children].every(blank) && !$("#pays").children.length && !document.querySelector("dialog[open]");
 }
 
 async function checkShell() {
@@ -335,8 +335,7 @@ function renderBalances() {
   const waiting = allInbox().filter((e) => e.status !== "synced");
   const nodes = [];
   for (const p of accounts) {
-    const pending = waiting.filter((e) => e.pay_account === p.g)
-      .reduce((sum, e) => sum + e.splits.reduce((t, s) => t + s.amount, 0), 0);
+    const pending = waiting.flatMap(payParts).filter((x) => x.account === p.g).reduce((sum, x) => sum + x.amount, 0);
     const row = el("div", "bal-row");
     row.append(el("span", null, t("expected", p.n.split(":").pop())), el("b", null, money(p.bal - pending)));
     nodes.push(row);
@@ -347,9 +346,15 @@ function renderBalances() {
 }
 
 // ---- 記帳表單 -----------------------------------------------------------
-function renderPay() {
-  const sel = $("#f-pay");
-  const keep = sel.value;
+const entryTotal = (e) => e.splits.reduce((sum, s) => sum + s.amount, 0);
+
+// 一筆條目各付款來源付了多少：pay_extra 是其他來源，其餘由 pay_account 付
+function payParts(e) {
+  const extra = e.pay_extra || [];
+  return [{ account: e.pay_account, amount: entryTotal(e) - extra.reduce((sum, p) => sum + p.amount, 0) }, ...extra];
+}
+
+function fillPay(sel, want, fallback) {
   sel.replaceChildren();
   if (!state.meta) return;
   for (const p of state.meta.pay) {
@@ -357,7 +362,37 @@ function renderPay() {
     o.value = p.g;
     sel.append(o);
   }
-  sel.value = state.meta.pay.some((p) => p.g === keep) ? keep : state.meta.default_pay;
+  sel.value = state.meta.pay.some((p) => p.g === want) ? want : fallback;
+}
+
+function renderPay() {
+  const sel = $("#f-pay");
+  fillPay(sel, sel.value, state.meta && state.meta.default_pay);
+  for (const s of document.querySelectorAll("#pays .pay-acct")) fillPay(s, s.value, "");
+  $("#add-pay").hidden = !state.meta || state.meta.pay.length < 2;
+  updateTotal();
+}
+
+// 分開付款的一列：另一個付款來源付了多少
+function addPay(data) {
+  const node = $("#pay-tpl").content.firstElementChild.cloneNode(true);
+  i18n.applyStatic(node);
+  const taken = [$("#f-pay").value, ...readPays().map((p) => p.account)];
+  const free = state.meta ? state.meta.pay.find((p) => !taken.includes(p.g)) : null;
+  fillPay(node.querySelector(".pay-acct"), data && data.account, free ? free.g : "");
+  if (data) node.querySelector(".amt").value = data.amount ?? "";
+  node.querySelector(".amt").addEventListener("input", updateTotal);
+  node.querySelector(".del").addEventListener("click", () => { node.remove(); updateTotal(); });
+  $("#pays").append(node);
+  updateTotal();
+  return node;
+}
+
+function readPays() {
+  return [...document.querySelectorAll("#pays .pay")].map((n) => ({
+    account: n.querySelector(".pay-acct").value,
+    amount: parseAmount(n.querySelector(".amt").value),
+  }));
 }
 
 function addSplit(data) {
@@ -398,6 +433,12 @@ function readSplits() {
 function updateTotal() {
   const total = readSplits().reduce((sum, s) => sum + (Number.isNaN(s.amount) ? 0 : s.amount), 0);
   $("#f-total").textContent = money(total);
+  const pays = readPays();
+  const rest = $("#pay-rest");
+  rest.hidden = !pays.length;
+  if (!pays.length) return;
+  const paid = pays.reduce((sum, p) => sum + (Number.isNaN(p.amount) ? 0 : p.amount), 0);
+  rest.textContent = t("payRest", state.acctName.get($("#f-pay").value) || "?", money(total - paid));
 }
 
 function resetForm(keepContext) {
@@ -406,6 +447,7 @@ function resetForm(keepContext) {
   $("#f-desc").value = "";
   $("#f-note").value = "";
   $("#splits").replaceChildren();
+  $("#pays").replaceChildren();
   addSplit();
   updateTotal();
   $("#f-submit").textContent = t("save");
@@ -421,6 +463,8 @@ function editEntry(e) {
   if (state.meta && state.meta.pay.some((p) => p.g === e.pay_account)) $("#f-pay").value = e.pay_account;
   $("#splits").replaceChildren();
   e.splits.forEach(addSplit);
+  $("#pays").replaceChildren();
+  (e.pay_extra || []).forEach(addPay);
   updateTotal();
   $("#f-submit").textContent = t("saveEdit");
   $("#cancel-edit").hidden = false;
@@ -435,6 +479,11 @@ async function submitEntry(ev) {
   if (splits.some((s) => Number.isNaN(s.amount) || s.amount === 0)) return toast(t("toastBadAmount"));
   const total = splits.reduce((sum, s) => sum + s.amount, 0);
   if (total <= 0) return toast(t("toastTotal"));
+  const pay_extra = readPays();
+  if (pay_extra.some((p) => Number.isNaN(p.amount) || p.amount <= 0)) return toast(t("toastBadAmount"));
+  const sources = [$("#f-pay").value, ...pay_extra.map((p) => p.account)];
+  if (sources.some((g) => !g) || new Set(sources).size !== sources.length) return toast(t("toastPayDup"));
+  if (pay_extra.reduce((sum, p) => sum + p.amount, 0) >= total) return toast(t("toastPayOver"));
   const entry = {
     id: state.editingId || crypto.randomUUID(),
     date: $("#f-date").value,
@@ -442,6 +491,7 @@ async function submitEntry(ev) {
     note: $("#f-note").value.trim(),
     pay_account: $("#f-pay").value,
     splits,
+    pay_extra,
     created_at: new Date().toISOString(),
   };
   if (!entry.date || !entry.description) return toast(t("toastNeedFields"));
@@ -689,7 +739,11 @@ function renderInbox() {
     const sub = el("div", "item-sub");
     const [label, cls] = STATUS_LABEL[e.status] || [e.status, ""];
     sub.append(el("span", "tag " + cls, STATUS_LABEL[e.status] ? t(label) : label));
-    sub.append([e.date, state.acctName.get(e.pay_account),
+    const paid = payParts(e);
+    const payLabel = paid.length > 1
+      ? paid.map((x) => (state.acctName.get(x.account) || "?") + " " + money(x.amount)).join(" + ")
+      : state.acctName.get(e.pay_account);
+    sub.append([e.date, payLabel,
       e.splits.map((s) => (state.acctName.get(s.account) || "?") + " " + money(s.amount) + (s.memo ? " (" + s.memo + ")" : "")).join(t("listSep")),
       e.note].filter(Boolean).join(" · "));
     li.append(top, sub);
@@ -789,6 +843,8 @@ function applyLanguage() {
     i18n.applyStatic(n);
     n.setAcct(n.querySelector(".acct").dataset.g);
   }
+  for (const n of document.querySelectorAll("#pays .pay")) i18n.applyStatic(n);
+  updateTotal();
   renderAll();
 }
 
@@ -804,6 +860,8 @@ async function main() {
   for (const b of document.querySelectorAll("nav button")) b.addEventListener("click", () => showTab(b.dataset.tab));
   $("#entry-form").addEventListener("submit", submitEntry);
   $("#add-split").addEventListener("click", () => addSplit().querySelector(".acct").click());
+  $("#add-pay").addEventListener("click", () => addPay().querySelector(".amt").focus());
+  $("#f-pay").addEventListener("change", updateTotal);
   $("#cancel-edit").addEventListener("click", () => resetForm(false));
   $("#f-desc").addEventListener("input", suggestDesc);
   // 晚一點才收起：太早收的話，點建議的那一下會落到底下的元件

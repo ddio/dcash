@@ -171,6 +171,12 @@ class RoundTrip(unittest.TestCase):
             self.assertEqual([p["n"] for p in both["pay"]], ["負債:[停用] 舊卡", "負債:常用卡"])
             with self.assertRaises(SystemExit):
                 reader.build_meta(dict(CFG, pay_account_types=["EXPENSE"]))
+            # pay_include：自動挑的之外再指名幾個，接在後面；已經列出的不重複
+            more = reader.build_meta(dict(CFG, pay_include=["資產:代墊款", "資產:錢包"]))
+            self.assertEqual([p["n"] for p in more["pay"]], ["資產:錢包", "資產:代墊款"])
+            self.assertEqual(more["default_pay"], more["pay"][0]["g"])
+            with self.assertRaises(SystemExit):
+                reader.build_meta(dict(CFG, pay_include=["支出:飲食"]))
         finally:
             reader.close()
 
@@ -196,6 +202,38 @@ class RoundTrip(unittest.TestCase):
         self.assertEqual((date, desc, note), (entry["date"], "早餐", "備註"))   # 標記不外流
         self.assertEqual(sorted(s[1] for s in splits), [30, 65])
         self.assertNotIn(marker_for(entry["id"]), json.dumps(txs))
+
+    def test_2b_split_payment(self):
+        """一筆支出由兩個來源付：pay_extra 記其他來源各付多少，其餘由 pay_account 付。"""
+        cfg = dict(CFG, pay_account_types=["CASH", "CREDIT"], pay_exclude=["[停用]"])
+        reader = BookReader(self.path)
+        try:
+            meta = reader.build_meta(cfg)
+            cash_before = meta["pay"][0]["bal"]
+        finally:
+            reader.close()
+        cash, card = [p["g"] for p in meta["pay"]]
+        entry = self.entry(meta, "22222222-2222-4333-8444-555555555555")
+        entry["splits"] = [{"account": entry["splits"][0]["account"], "amount": 1280, "memo": ""}]
+        entry["pay_extra"] = [{"account": card, "amount": 1030}]
+        self.assertEqual(sync_main.validate_entry(entry, meta, cfg), "")
+        for bad in ([{"account": card, "amount": 1280}],          # 沒留給 pay_account
+                    [{"account": card, "amount": 0}],
+                    [{"account": card, "amount": 10}, {"account": card, "amount": 10}],
+                    [{"account": cash, "amount": 10}]):           # 和 pay_account 重複
+            self.assertEqual(sync_main.validate_entry({**entry, "pay_extra": bad}, meta, cfg), "bad_pay_extra")
+        self.assertEqual(sync_main.validate_entry(entry, self.meta(), CFG), "pay_not_allowed")
+
+        written = write_entries(self.path, [entry], "TWD")
+        reader = BookReader(self.path)
+        try:
+            tx = written[entry["id"]]
+            self.assertEqual(reader.verify_tx(tx, entry), "")
+            self.assertNotEqual(reader.verify_tx(tx, {**entry, "pay_extra": []}), "")
+            self.assertEqual(reader.balance(cash), cash_before - 250)
+            self.assertEqual(reader.balance(card), -1030)
+        finally:
+            reader.close()
 
     def test_3_validation_rejects_bad_entries(self):
         meta = self.meta()

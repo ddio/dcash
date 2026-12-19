@@ -121,10 +121,23 @@ function parseEntry(body: any) {
     return { account: s.account, amount: s.amount, memo };
   });
   if (total <= 0) throw bad("nonpositive_total");
-  return { date, description: description.trim(), note: note.trim(), pay_account, splits };
+  // 分開付款：其他付款來源各付多少，其餘由 pay_account 付，所以加起來要小於合計
+  const extra = body.pay_extra ?? [];
+  if (!Array.isArray(extra) || extra.length > 5) throw bad("bad_pay_extra");
+  const seen = new Set([pay_account]);
+  let paid = 0;
+  const pay_extra = extra.map((p: any) => {
+    if (typeof p?.account !== "string" || !GUID.test(p.account) || seen.has(p.account)) throw bad("bad_pay_extra");
+    if (!Number.isInteger(p.amount) || p.amount <= 0) throw bad("bad_pay_extra");
+    seen.add(p.account);
+    paid += p.amount;
+    return { account: p.account as string, amount: p.amount as number };
+  });
+  if (paid >= total) throw bad("bad_pay_extra");
+  return { date, description: description.trim(), note: note.trim(), pay_account, splits, pay_extra };
 }
 
-const entryOut = (r: any) => ({ ...r, splits: JSON.parse(r.splits) });
+const entryOut = (r: any) => ({ ...r, splits: JSON.parse(r.splits), pay_extra: JSON.parse(r.pay_extra || "[]") });
 
 // ---- 網頁端 API（只有登入的使用者）--------------------------------------
 async function handleApi(req: Request, env: Env, path: string): Promise<Response> {
@@ -177,13 +190,13 @@ async function handleApi(req: Request, env: Env, path: string): Promise<Response
       const ts = now();
       const res = await db
         .prepare(
-          `INSERT INTO entries (id, status, date, description, note, pay_account, splits, created_at, updated_at)
-           VALUES (?1, 'pending', ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+          `INSERT INTO entries (id, status, date, description, note, pay_account, splits, created_at, updated_at, pay_extra)
+           VALUES (?1, 'pending', ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8)
            ON CONFLICT(id) DO UPDATE SET status = 'pending', error = NULL, date = ?2, description = ?3,
-             note = ?4, pay_account = ?5, splits = ?6, updated_at = ?7
+             note = ?4, pay_account = ?5, splits = ?6, updated_at = ?7, pay_extra = ?8
            WHERE entries.status IN ('pending', 'rejected')`,
         )
-        .bind(id, e.date, e.description, e.note, e.pay_account, JSON.stringify(e.splits), ts)
+        .bind(id, e.date, e.description, e.note, e.pay_account, JSON.stringify(e.splits), ts, JSON.stringify(e.pay_extra))
         .run();
       if (!res.meta.changes) throw new HttpError(409, "already_synced");
       const row = await db.prepare("SELECT * FROM entries WHERE id = ?").bind(id).first();

@@ -57,6 +57,16 @@ def _amount(num: int, denom: int):
 PAY_TYPES = ("CASH", "BANK", "CREDIT", "ASSET", "LIABILITY")
 
 
+def pay_parts(entry: dict) -> list:
+    """一筆條目的付款分錄：[(科目 guid, 金額)]。
+
+    pay_extra 是其他付款來源各付了多少（例如現金之外再轉帳一部分），其餘由 pay_account 付。
+    """
+    total = sum(int(s["amount"]) for s in entry["splits"])
+    extra = [(p["account"], int(p["amount"])) for p in entry.get("pay_extra") or []]
+    return [(entry["pay_account"], total - sum(amount for _acct, amount in extra))] + extra
+
+
 class BookReader:
     def __init__(self, path: str):
         self.path = path
@@ -137,16 +147,22 @@ class BookReader:
                 raise SystemExit(_("extra_accounts 的科目不可用（需為 %s、非佔位、非隱藏，且不是支出或收入科目）：%s")
                                  % (cur, name))
             expense.append({"g": g, "n": ":".join(name.split(":")[-2:]), "sel": True, "x": 1})
-        if cfg["pay_accounts"]:
-            pay = []
-            for name in cfg["pay_accounts"]:
+
+        def named(field):
+            """設定檔裡逐一指名的付款科目。"""
+            out = []
+            for name in cfg.get(field) or []:
                 g = by_name.get(name)
                 if not g:
-                    raise SystemExit(_("pay_accounts 裡找不到科目：%s") % name)
+                    raise SystemExit(_("%s 裡找不到科目：%s") % (field, name))
                 if not usable(accts[g]) or accts[g]["type"] in ("EXPENSE", "INCOME"):
-                    raise SystemExit(_("pay_accounts 的科目不可用（需為 %s、非佔位、非隱藏的資產或負債）：%s")
-                                     % (cur, name))
-                pay.append({"g": g, "n": name})
+                    raise SystemExit(_("%s 的科目不可用（需為 %s、非佔位、非隱藏的資產或負債）：%s")
+                                     % (field, cur, name))
+                out.append({"g": g, "n": name})
+            return out
+
+        if cfg["pay_accounts"]:
+            pay = named("pay_accounts")
         else:
             # 沒有逐一指定時，依科目類型自動挑：類型照設定的順序，同類型照名稱；名稱含排除字樣的跳過。
             # 底下有子科目、自己又從沒記過帳的，是用來分組的科目，也跳過。
@@ -162,6 +178,9 @@ class BookReader:
                           if a["type"] in types and usable(a) and not any(w in a["name"] for w in skip)
                           and not (g in parents and g not in used)),
                          key=lambda x: (types.index(accts[x["g"]]["type"]), x["n"]))
+            # 另外指名要列的（例如只想多列一個銀行帳戶，而不是所有 BANK 類科目），接在後面
+            have = {x["g"] for x in pay}
+            pay += [x for x in named("pay_include") if x["g"] not in have]
         if not pay:
             raise SystemExit(_("沒有可用的付款科目，請在設定檔填 pay_accounts"))
         default = pay[0]["g"]
@@ -259,9 +278,8 @@ class BookReader:
         if not rows:
             return _("找不到交易 %s") % tx_guid
         got = sorted((a, Fraction(n, d)) for a, n, d in rows)
-        total = sum(s["amount"] for s in entry["splits"])
         want = sorted([(s["account"], Fraction(s["amount"])) for s in entry["splits"]]
-                      + [(entry["pay_account"], Fraction(-total))])
+                      + [(acct, Fraction(-amount)) for acct, amount in pay_parts(entry)])
         if got != want:
             return _("交易 %s 的分錄與預期不符") % tx_guid
         return ""

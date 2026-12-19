@@ -156,8 +156,9 @@ sync/dcash-sync snapshot    # second run must report 0 changed chunks
 By default only CASH-type accounts can be chosen as the paying account, and only their
 balances are uploaded. Change this only if the user asks: to offer every credit card,
 set `"pay_account_types": ["CASH", "CREDIT"]`, and put a text fragment that marks retired
-accounts in `pay_exclude` (accounts hidden in GnuCash are skipped already); or list exact
-account names in `pay_accounts`. Balances of extra accounts go in `balance_accounts`.
+accounts in `pay_exclude` (accounts hidden in GnuCash are skipped already); to add just a
+few more accounts (say the one bank account they transfer from), put their full names in
+`pay_include`; or list exact account names in `pay_accounts` to replace the automatic pick. Balances of extra accounts go in `balance_accounts`.
 
 Categories are the book's expense accounts. If the user also wants to record money
 they advance for others (a receivable) or similar, add those account names to

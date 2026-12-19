@@ -32,6 +32,9 @@
       <button type="button" id="add-split" class="ghost" data-i18n="addSplit"></button>
       <input id="f-note" type="text" maxlength="500" data-i18n-ph="notePh">
       <div class="total"><span data-i18n="total"></span> <b id="f-total">$0</b></div>
+      <div id="pays"></div>
+      <div id="pay-rest" class="muted" hidden></div>
+      <button type="button" id="add-pay" class="ghost" data-i18n="addPay" hidden></button>
       <div class="row">
         <button type="submit" class="primary" id="f-submit"></button>
         <button type="button" id="cancel-edit" class="ghost" data-i18n="cancelEdit" hidden></button>
@@ -91,6 +94,14 @@
     <button type="button" class="acct"></button>
     <input class="amt" type="text" inputmode="numeric" data-i18n-ph="amount" data-i18n-aria="amount">
     <input class="memo" type="text" maxlength="200" data-i18n-ph="memoPh">
+    <button type="button" class="del ghost" data-i18n-aria="removeRow">✕</button>
+  </div>
+</template>
+
+<template id="pay-tpl">
+  <div class="pay">
+    <select class="pay-acct" data-i18n-aria="paidFrom"></select>
+    <input class="amt" type="text" inputmode="numeric" data-i18n-ph="amount" data-i18n-aria="amount">
     <button type="button" class="del ghost" data-i18n-aria="removeRow">✕</button>
   </div>
 </template>

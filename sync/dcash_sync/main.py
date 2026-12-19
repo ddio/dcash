@@ -43,6 +43,7 @@ REASONS = {
     "over_limit": "金額超過上限 %s",
     "bad_memo": "分錄備註不合法",
     "nonpositive_total": "總金額必須大於零",
+    "bad_pay_extra": "分開付款的科目或金額不合法",
     "malformed": "資料格式錯誤",
 }
 
@@ -95,7 +96,8 @@ def validate_entry(e: dict, meta: dict, cfg: dict) -> str:
             return "bad_desc"
         if not isinstance(e.get("note", ""), str) or len(e.get("note", "")) > 500:
             return "bad_note"
-        if e.get("pay_account") not in {p["g"] for p in meta["pay"]}:
+        pay_ok = {p["g"] for p in meta["pay"]}
+        if e.get("pay_account") not in pay_ok:
             return "pay_not_allowed"
         allowed = {a["g"] for a in meta["expense"] if a["sel"]}
         splits = e.get("splits")
@@ -115,6 +117,22 @@ def validate_entry(e: dict, meta: dict, cfg: dict) -> str:
             total += amount
         if total <= 0:
             return "nonpositive_total"
+        # 分開付款：其他付款來源各付多少；每個科目只能出現一次，而且要留一部分給 pay_account
+        extra = e.get("pay_extra") or []
+        if not isinstance(extra, list) or len(extra) > 5:
+            return "bad_pay_extra"
+        seen, paid = {e["pay_account"]}, 0
+        for p in extra:
+            if p.get("account") not in pay_ok:
+                return "pay_not_allowed"
+            amount = p.get("amount")
+            if (p["account"] in seen or isinstance(amount, bool)
+                    or not isinstance(amount, int) or amount <= 0):
+                return "bad_pay_extra"
+            seen.add(p["account"])
+            paid += amount
+        if paid >= total:
+            return "bad_pay_extra"
     except (TypeError, ValueError, AttributeError):
         return "malformed"
     return ""
