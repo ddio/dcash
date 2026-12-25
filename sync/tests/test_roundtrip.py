@@ -47,6 +47,7 @@ def _add_accounts(book):
     expense = add(root, "支出", gnucash.ACCT_TYPE_EXPENSE, placeholder=True)
     add(expense, "飲食", gnucash.ACCT_TYPE_EXPENSE)
     add(expense, "交通", gnucash.ACCT_TYPE_EXPENSE)
+    add(root, "講師費", gnucash.ACCT_TYPE_INCOME)
 
 
 def _account_count(path):
@@ -62,7 +63,7 @@ def _account_count(path):
 
 
 def make_book(path):
-    """用 bindings 建一本有 9 個科目的測試帳本。
+    """用 bindings 建一本有 10 個科目的測試帳本。
 
     建新帳本的寫法在 GnuCash 4.8 與 5.x 不相容，所以兩種都試，以 SQL 讀得到科目為準：
     - 5.x：在新帳本的工作階段裡建好科目，再整本存一次。
@@ -102,7 +103,7 @@ def make_book(path):
             build()
         except gnucash.GnuCashBackendException:
             pass
-        if _account_count(path) == 9:
+        if _account_count(path) == 10:
             return
     raise RuntimeError("cannot build a test book with this GnuCash version")
 
@@ -232,6 +233,52 @@ class RoundTrip(unittest.TestCase):
             self.assertNotEqual(reader.verify_tx(tx, {**entry, "pay_extra": []}), "")
             self.assertEqual(reader.balance(cash), cash_before - 250)
             self.assertEqual(reader.balance(card), -1030)
+        finally:
+            reader.close()
+
+    def test_2c_income_and_transfer(self):
+        """收入：收入科目記貸方、錢進付款科目。轉帳：從 pay_account 轉到另一個付款科目。"""
+        cfg = dict(CFG, pay_account_types=["CASH", "CREDIT"], pay_exclude=["[停用]"])
+        reader = BookReader(self.path)
+        try:
+            meta = reader.build_meta(cfg)
+            before = {p["g"]: reader.balance(p["g"]) for p in meta["pay"]}
+        finally:
+            reader.close()
+        cash, card = [p["g"] for p in meta["pay"]]
+        self.assertEqual([a["n"] for a in meta["income"]], ["講師費"])
+        fee = meta["income"][0]["g"]
+        base = self.entry(meta)
+        income = {**base, "id": "33333333-2222-4333-8444-555555555555", "kind": "income", "description": "演講",
+                  "splits": [{"account": fee, "amount": 3000, "memo": "領據"}],
+                  "pay_extra": [{"account": card, "amount": 1000}]}
+        move = {**base, "id": "44444444-2222-4333-8444-555555555555", "kind": "transfer", "description": "領錢",
+                "pay_account": card, "splits": [{"account": cash, "amount": 500, "memo": ""}]}
+        for entry in (income, move):
+            self.assertEqual(sync_main.validate_entry(entry, meta, cfg), "")
+        check = lambda e, **change: sync_main.validate_entry({**e, **change}, meta, cfg)   # noqa: E731
+        self.assertEqual(check(income, kind="expense"), "account_not_allowed")    # 收入科目不能當支出類別
+        self.assertEqual(check(base, kind="income"), "account_not_allowed")
+        self.assertEqual(check(base, kind="loan"), "bad_kind")
+        self.assertEqual(check(move, pay_account=cash), "account_not_allowed")    # 轉出轉入同一個
+        self.assertEqual(check(move, splits=[{"account": fee, "amount": 5, "memo": ""}]), "account_not_allowed")
+        self.assertEqual(check(move, splits=move["splits"] * 2), "bad_transfer")
+        self.assertEqual(check(move, pay_account=cash, splits=[{"account": card, "amount": 9, "memo": ""}],
+                               pay_extra=[{"account": card, "amount": 1}]), "bad_transfer")
+
+        written = write_entries(self.path, [income, move], "TWD")
+        reader = BookReader(self.path)
+        try:
+            for entry in (income, move):
+                self.assertEqual(reader.verify_tx(written[entry["id"]], entry), "")
+            self.assertNotEqual(reader.verify_tx(written[income["id"]], {**income, "kind": "expense"}), "")
+            self.assertEqual(reader.balance(cash), before[cash] + 2000 + 500)
+            self.assertEqual(reader.balance(card), before[card] + 1000 - 500)
+            self.assertEqual(reader.balance(fee), -3000)
+            # 收入和轉帳都不進快照
+            descs = [t[1] for _h, body in reader.snapshot_chunks("TWD").values() for t in json.loads(body)]
+            self.assertNotIn("演講", descs)
+            self.assertNotIn("領錢", descs)
         finally:
             reader.close()
 

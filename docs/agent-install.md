@@ -166,7 +166,8 @@ they advance for others (a receivable) or similar, add those account names to
 
 Tell the user what gets uploaded: every split in an expense account (date,
 description, notes, account, amount) and the balance of the chosen cash accounts.
-Nothing about income, investments or other asset balances.
+Income account names are uploaded too (they are the categories for recording income),
+but no income transactions, investments or other asset balances.
 
 ## Step 4: hook into GnuCash
 

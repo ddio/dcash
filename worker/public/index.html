@@ -20,6 +20,11 @@
   <section id="tab-add" class="tab">
     <div id="balances" class="card" hidden></div>
     <form id="entry-form" autocomplete="off">
+      <div id="kinds" class="kinds">
+        <button type="button" data-kind="expense" data-i18n="kindExpense"></button>
+        <button type="button" data-kind="income" data-i18n="kindIncome"></button>
+        <button type="button" data-kind="transfer" data-i18n="kindTransfer"></button>
+      </div>
       <div class="row">
         <input type="date" id="f-date" required data-i18n-aria="date">
         <select id="f-pay" data-i18n-aria="paidFrom"></select>
@@ -30,8 +35,13 @@
       </div>
       <div id="splits"></div>
       <button type="button" id="add-split" class="ghost" data-i18n="addSplit"></button>
+      <div id="transfer" class="pay" hidden>
+        <span aria-hidden="true">→</span>
+        <select id="f-to" data-i18n-aria="transferTo"></select>
+        <input id="f-xfer" class="amt" type="text" inputmode="numeric" data-i18n-ph="amount" data-i18n-aria="amount">
+      </div>
       <input id="f-note" type="text" maxlength="500" data-i18n-ph="notePh">
-      <div class="total"><span data-i18n="total"></span> <b id="f-total">$0</b></div>
+      <div class="total" id="total-row"><span data-i18n="total"></span> <b id="f-total">$0</b></div>
       <div id="pays"></div>
       <div id="pay-rest" class="muted" hidden></div>
       <button type="button" id="add-pay" class="ghost" data-i18n="addPay" hidden></button>

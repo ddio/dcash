@@ -3,7 +3,7 @@
 這是唯一 import gnucash 的模組，也是唯一會修改帳本的地方。
 GnuCash 升級後若 bindings API 有變動，只需要改這個檔案。
 """
-from .bookread import marker_for, pay_parts
+from .bookread import marker_for, tx_splits
 from .i18n import _
 
 
@@ -54,8 +54,8 @@ def write_entries(path: str, entries: list, currency: str) -> dict:
 
         result = {}
         for e in entries:
-            paid = pay_parts(e)
-            for guid in [acct for acct, _amount in paid] + [s["account"] for s in e["splits"]]:
+            parts = tx_splits(e)
+            for guid, _amount, _memo in parts:
                 if guid not in accounts:
                     raise RuntimeError(_("帳本裡找不到科目 %s") % guid)
             year, month, day = (int(x) for x in e["date"].split("-"))
@@ -65,10 +65,8 @@ def write_entries(path: str, entries: list, currency: str) -> dict:
             tx.SetDate(day, month, year)
             tx.SetDescription(e["description"])
             tx.SetNotes(("%s %s" % (e.get("note") or "", marker_for(e["id"]))).strip())
-            for s in e["splits"]:
-                add_split(tx, s["account"], s["amount"], s.get("memo"))
-            for acct, amount in paid:
-                add_split(tx, acct, -amount, None)
+            for acct, amount, memo in parts:
+                add_split(tx, acct, amount, memo)
             tx.CommitEdit()
             result[e["id"]] = tx.GetGUID().to_string()
         return result

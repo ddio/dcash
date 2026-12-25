@@ -67,6 +67,21 @@ def pay_parts(entry: dict) -> list:
     return [(entry["pay_account"], total - sum(amount for _acct, amount in extra))] + extra
 
 
+# 條目種類：支出、收入（現金收入放進錢包或戶頭）、轉帳（領錢、存錢）
+KINDS = ("expense", "income", "transfer")
+
+
+def tx_splits(entry: dict) -> list:
+    """一筆條目寫進帳本的所有分錄：[(科目 guid, 金額, 備註)]，正數是借方。
+
+    支出：類別記借方、付款科目記貸方。轉帳相同，只是「類別」是轉入的科目。
+    收入方向相反：收入科目記貸方，錢進到 pay_account（和 pay_extra）。
+    """
+    sign = -1 if entry.get("kind") == "income" else 1
+    return ([(s["account"], sign * int(s["amount"]), s.get("memo") or "") for s in entry["splits"]]
+            + [(acct, -sign * amount, "") for acct, amount in pay_parts(entry)])
+
+
 class BookReader:
     def __init__(self, path: str):
         self.path = path
@@ -183,6 +198,9 @@ class BookReader:
             pay += [x for x in named("pay_include") if x["g"] not in have]
         if not pay:
             raise SystemExit(_("沒有可用的付款科目，請在設定檔填 pay_accounts"))
+        # 收入類別：記現金收入時選。只上傳科目名稱，收入的交易不進快照
+        income = sorted(({"g": g, "n": a["name"], "sel": True} for g, a in accts.items()
+                         if a["type"] == "INCOME" and usable(a)), key=lambda x: x["n"])
         default = pay[0]["g"]
         if cfg["default_pay_account"]:
             match = [p["g"] for p in pay if p["n"] == cfg["default_pay_account"]]
@@ -202,7 +220,7 @@ class BookReader:
         for p in pay:
             if p["g"] in show:
                 p["bal"] = self.balance(p["g"])
-        return {"currency": cur, "expense": expense, "pay": pay, "default_pay": default}
+        return {"currency": cur, "expense": expense, "income": income, "pay": pay, "default_pay": default}
 
     def balance(self, account_guid: str):
         """科目到今天為止的餘額（不含未來日期的交易）。"""
@@ -278,8 +296,7 @@ class BookReader:
         if not rows:
             return _("找不到交易 %s") % tx_guid
         got = sorted((a, Fraction(n, d)) for a, n, d in rows)
-        want = sorted([(s["account"], Fraction(s["amount"])) for s in entry["splits"]]
-                      + [(acct, Fraction(-amount)) for acct, amount in pay_parts(entry)])
+        want = sorted((acct, Fraction(amount)) for acct, amount, _memo in tx_splits(entry))
         if got != want:
             return _("交易 %s 的分錄與預期不符") % tx_guid
         return ""

@@ -49,6 +49,11 @@ form { display: grid; gap: 10px; }
 .pay .amt { text-align: right; font-variant-numeric: tabular-nums; }
 .pay .del { padding: 6px 10px; }
 #pays:empty { display: none; }
+#transfer { grid-template-columns: auto 1fr 7.5em; align-items: center; margin-bottom: 0; }
+.kinds { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.kinds button { flex: 1; border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 9px 4px; }
+.kinds button + button { border-left: 1px solid var(--line); }
+.kinds button.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 #pay-rest { text-align: right; }
 
 .suggest { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 0; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 20px rgb(0 0 0 / .18); overflow: hidden; }

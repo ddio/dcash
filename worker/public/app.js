@@ -15,7 +15,8 @@ const t = i18n.t;
 const reasons = (list) => list.map(i18n.code).join(t("joinSep"));
 
 const state = {
-  meta: null,          // {expense:[{g,n,sel}], pay:[{g,n}], default_pay}
+  meta: null,          // {expense:[{g,n,sel}], income:[{g,n,sel}], pay:[{g,n}], default_pay}
+  kind: "expense",     // 表單正在記的種類：expense、income、transfer
   acctName: new Map(), // guid -> 顯示名稱
   chunks: new Map(),   // key -> {hash, txs}
   rows: [],            // 攤平後的查詢列，日期新到舊
@@ -110,8 +111,12 @@ function setMeta(meta) {
   const top = [...heads].sort((a, b) => b[1] - a[1])[0];
   const head = top && top[1] > names.length / 2 ? top[0] + ":" : null;
   state.acctName = new Map(meta.expense.map((a) => [a.g, head && a.n.startsWith(head) ? a.n.slice(head.length) : a.n]));
+  for (const a of meta.income || []) state.acctName.set(a.g, a.n.split(":").slice(1).join(":") || a.n);
   for (const p of meta.pay) state.acctName.set(p.g, p.n.split(":").pop());
 }
+
+// 目前種類可以選的類別：支出類別或收入類別
+const categories = () => (state.meta ? (state.kind === "income" ? state.meta.income || [] : state.meta.expense).filter((a) => a.sel) : []);
 
 function rebuildRows() {
   const rows = [], txs = [];
@@ -154,6 +159,7 @@ function pendingTxs() {
   const txs = [];
   for (const e of allInbox()) {
     if (e.status === "synced") continue;   // 已入帳的會出現在快照裡
+    if ((e.kind || "expense") !== "expense") continue;   // 查帳只看支出
     txs.push(makeTx(e.date, e.description, e.note, null, e.status,
       e.splits.map((s) => makeRow(e.date, e.description, e.note, s.account, s.amount, s.memo, null, e.status))));
   }
@@ -301,7 +307,7 @@ async function shellSignature() {
 
 function idle() {
   const blank = (n) => !n.querySelector(".acct").dataset.g && !n.querySelector(".amt").value && !n.querySelector(".memo").value;
-  return !state.editingId && !$("#f-desc").value && !$("#f-note").value && !$("#q").value
+  return !state.editingId && state.kind === "expense" && !$("#f-xfer").value && !$("#f-desc").value && !$("#f-note").value && !$("#q").value
     && [...$("#splits").children].every(blank) && !$("#pays").children.length && !document.querySelector("dialog[open]");
 }
 
@@ -335,11 +341,12 @@ function renderBalances() {
   const waiting = allInbox().filter((e) => e.status !== "synced");
   const nodes = [];
   for (const p of accounts) {
-    const pending = waiting.flatMap(payParts).filter((x) => x.account === p.g).reduce((sum, x) => sum + x.amount, 0);
+    const delta = waiting.flatMap(balanceEffects).filter((x) => x.account === p.g).reduce((sum, x) => sum + x.amount, 0);
     const row = el("div", "bal-row");
-    row.append(el("span", null, t("expected", p.n.split(":").pop())), el("b", null, money(p.bal - pending)));
+    row.append(el("span", null, t("expected", p.n.split(":").pop())), el("b", null, money(p.bal + delta)));
     nodes.push(row);
-    const detail = t("balBook", money(p.bal)) + (pending ? t("balPending", money(pending)) : "");
+    const detail = t("balBook", money(p.bal))
+      + (delta < 0 ? t("balPending", money(-delta)) : delta > 0 ? t("balPendingIn", money(delta)) : "");
     nodes.push(el("div", "muted", detail + (state.status ? " · " + t("balAsOf", ago(state.status.at)) : "")));
   }
   box.replaceChildren(...nodes);
@@ -352,6 +359,37 @@ const entryTotal = (e) => e.splits.reduce((sum, s) => sum + s.amount, 0);
 function payParts(e) {
   const extra = e.pay_extra || [];
   return [{ account: e.pay_account, amount: entryTotal(e) - extra.reduce((sum, p) => sum + p.amount, 0) }, ...extra];
+}
+
+// 一筆條目讓各付款科目的餘額變動多少：支出是減、收入是加、轉帳是一減一加
+function balanceEffects(e) {
+  const kind = e.kind || "expense";
+  const sign = kind === "income" ? 1 : -1;
+  const out = payParts(e).map((x) => ({ account: x.account, amount: sign * x.amount }));
+  if (kind === "transfer") out.push(...e.splits.map((s) => ({ account: s.account, amount: s.amount })));
+  return out;
+}
+
+// 切換表單記的種類。收入和支出共用同一張表單，只是類別清單不同、錢的方向相反；
+// 轉帳（領錢、存錢）不選類別，改成選轉入的科目和金額。
+function setKind(kind) {
+  const changed = state.kind !== kind;
+  state.kind = kind;
+  const xfer = kind === "transfer";
+  for (const b of document.querySelectorAll("#kinds button")) b.classList.toggle("active", b.dataset.kind === kind);
+  $("#splits").hidden = $("#add-split").hidden = $("#total-row").hidden = xfer;
+  $("#transfer").hidden = !xfer;
+  if (xfer) $("#pays").replaceChildren();
+  if (changed) { $("#splits").replaceChildren(); addSplit(); }     // 類別清單不同，選好的不能沿用
+  const desc = $("#f-desc");
+  desc.required = !xfer;
+  desc.dataset.i18nPh = { expense: "descPh", income: "descPhIncome", transfer: "descPhTransfer" }[kind];
+  $("#f-pay").dataset.i18nAria = { expense: "paidFrom", income: "depositTo", transfer: "transferFrom" }[kind];
+  $("#add-pay").dataset.i18n = kind === "income" ? "addPayIn" : "addPay";
+  i18n.applyStatic($("#entry-form"));
+  $("#f-submit").textContent = t(state.editingId ? "saveEdit" : "save");
+  $("#desc-suggest").hidden = true;
+  renderPay();
 }
 
 function fillPay(sel, want, fallback) {
@@ -369,7 +407,9 @@ function renderPay() {
   const sel = $("#f-pay");
   fillPay(sel, sel.value, state.meta && state.meta.default_pay);
   for (const s of document.querySelectorAll("#pays .pay-acct")) fillPay(s, s.value, "");
-  $("#add-pay").hidden = !state.meta || state.meta.pay.length < 2;
+  const other = state.meta && state.meta.pay.find((p) => p.g !== sel.value);
+  fillPay($("#f-to"), $("#f-to").value, other ? other.g : "");
+  $("#add-pay").hidden = !state.meta || state.meta.pay.length < 2 || state.kind === "transfer";
   updateTotal();
 }
 
@@ -438,7 +478,7 @@ function updateTotal() {
   rest.hidden = !pays.length;
   if (!pays.length) return;
   const paid = pays.reduce((sum, p) => sum + (Number.isNaN(p.amount) ? 0 : p.amount), 0);
-  rest.textContent = t("payRest", state.acctName.get($("#f-pay").value) || "?", money(total - paid));
+  rest.textContent = t(state.kind === "income" ? "payRestIn" : "payRest", state.acctName.get($("#f-pay").value) || "?", money(total - paid));
 }
 
 function resetForm(keepContext) {
@@ -448,8 +488,9 @@ function resetForm(keepContext) {
   $("#f-note").value = "";
   $("#splits").replaceChildren();
   $("#pays").replaceChildren();
+  $("#f-xfer").value = "";
   addSplit();
-  updateTotal();
+  setKind("expense");
   $("#f-submit").textContent = t("save");
   $("#cancel-edit").hidden = true;
   $("#desc-suggest").hidden = true;
@@ -460,11 +501,19 @@ function editEntry(e) {
   $("#f-date").value = e.date;
   $("#f-desc").value = e.description;
   $("#f-note").value = e.note || "";
-  if (state.meta && state.meta.pay.some((p) => p.g === e.pay_account)) $("#f-pay").value = e.pay_account;
+  setKind(e.kind || "expense");
+  const known = (g) => state.meta && state.meta.pay.some((p) => p.g === g);
+  if (known(e.pay_account)) $("#f-pay").value = e.pay_account;
   $("#splits").replaceChildren();
-  e.splits.forEach(addSplit);
   $("#pays").replaceChildren();
-  (e.pay_extra || []).forEach(addPay);
+  if (state.kind === "transfer") {
+    addSplit();
+    if (known(e.splits[0].account)) $("#f-to").value = e.splits[0].account;
+    $("#f-xfer").value = e.splits[0].amount;
+  } else {
+    e.splits.forEach(addSplit);
+    (e.pay_extra || []).forEach(addPay);
+  }
   updateTotal();
   $("#f-submit").textContent = t("saveEdit");
   $("#cancel-edit").hidden = false;
@@ -474,12 +523,15 @@ function editEntry(e) {
 async function submitEntry(ev) {
   ev.preventDefault();
   if (!state.meta) return toast(t("toastNoMeta"));
-  const splits = readSplits();
+  const xfer = state.kind === "transfer";
+  const from = $("#f-pay").value, to = $("#f-to").value;
+  const splits = xfer ? [{ account: to, amount: parseAmount($("#f-xfer").value), memo: "" }] : readSplits();
+  if (xfer && (!to || to === from)) return toast(t("toastSameAccount"));
   if (splits.some((s) => !s.account)) return toast(t("toastNeedCategory"));
   if (splits.some((s) => Number.isNaN(s.amount) || s.amount === 0)) return toast(t("toastBadAmount"));
   const total = splits.reduce((sum, s) => sum + s.amount, 0);
   if (total <= 0) return toast(t("toastTotal"));
-  const pay_extra = readPays();
+  const pay_extra = xfer ? [] : readPays();
   if (pay_extra.some((p) => Number.isNaN(p.amount) || p.amount <= 0)) return toast(t("toastBadAmount"));
   const sources = [$("#f-pay").value, ...pay_extra.map((p) => p.account)];
   if (sources.some((g) => !g) || new Set(sources).size !== sources.length) return toast(t("toastPayDup"));
@@ -487,9 +539,11 @@ async function submitEntry(ev) {
   const entry = {
     id: state.editingId || crypto.randomUUID(),
     date: $("#f-date").value,
-    description: $("#f-desc").value.trim(),
+    kind: state.kind,
+    // 轉帳沒填描述時，用「轉出 → 轉入」當描述
+    description: $("#f-desc").value.trim() || (xfer ? state.acctName.get(from) + " → " + state.acctName.get(to) : ""),
     note: $("#f-note").value.trim(),
-    pay_account: $("#f-pay").value,
+    pay_account: from,
     splits,
     pay_extra,
     created_at: new Date().toISOString(),
@@ -499,9 +553,11 @@ async function submitEntry(ev) {
   // 先存在手機，再送出：沒訊號也不會掉
   state.outbox = [entry, ...state.outbox.filter((e) => e.id !== entry.id)];
   saveOutbox();
-  const counts = usage();
-  for (const s of splits) counts[s.account] = (counts[s.account] || 0) + 1;
-  localStorage.setItem("dcash.usage", JSON.stringify(counts));
+  if (!xfer) {
+    const counts = usage();
+    for (const s of splits) counts[s.account] = (counts[s.account] || 0) + 1;
+    localStorage.setItem("dcash.usage", JSON.stringify(counts));
+  }
   resetForm(true);
   toast(t("toastSaved", money(total)));
   renderAll();
@@ -513,7 +569,7 @@ function suggestDesc() {
   const box = $("#desc-suggest");
   const q = $("#f-desc").value.trim().toLowerCase();
   box.replaceChildren();
-  if (!q) return (box.hidden = true);
+  if (!q || state.kind !== "expense") return (box.hidden = true);     // 歷史資料只有支出
   const hits = state.descIndex.filter((x) => x.lower.includes(q) && x.lower !== q)
     .sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 6);
   for (const h of hits) {
@@ -562,7 +618,7 @@ function renderPicker() {
   const q = $("#picker-q").value.trim().toLowerCase();
   const list = $("#picker-list");
   list.replaceChildren();
-  const all = state.meta.expense.filter((a) => a.sel);
+  const all = categories();
   const item = (a) => {
     const li = el("li", null, state.acctName.get(a.g));
     li.addEventListener("click", () => { $("#picker").close(); pickerCallback && pickerCallback(a.g); });
@@ -735,7 +791,8 @@ function renderInbox() {
     const li = el("li", e.status === "synced" ? "done" : "");
     const total = e.splits.reduce((sum, s) => sum + s.amount, 0);
     const top = el("div", "item-top");
-    top.append(el("span", "desc", e.description), el("span", "amt", money(total)));
+    const kind = e.kind || "expense";
+    top.append(el("span", "desc", e.description), el("span", "amt", (kind === "income" ? "+" : "") + money(total)));
     const sub = el("div", "item-sub");
     const [label, cls] = STATUS_LABEL[e.status] || [e.status, ""];
     sub.append(el("span", "tag " + cls, STATUS_LABEL[e.status] ? t(label) : label));
@@ -743,7 +800,9 @@ function renderInbox() {
     const payLabel = paid.length > 1
       ? paid.map((x) => (state.acctName.get(x.account) || "?") + " " + money(x.amount)).join(" + ")
       : state.acctName.get(e.pay_account);
-    sub.append([e.date, payLabel,
+    const name = (g) => state.acctName.get(g) || "?";
+    if (kind === "transfer") sub.append([e.date, name(e.pay_account) + " → " + name(e.splits[0].account), e.note].filter(Boolean).join(" · "));
+    else sub.append([e.date, kind === "income" && t("kindIncome"), payLabel,
       e.splits.map((s) => (state.acctName.get(s.account) || "?") + " " + money(s.amount) + (s.memo ? " (" + s.memo + ")" : "")).join(t("listSep")),
       e.note].filter(Boolean).join(" · "));
     li.append(top, sub);
@@ -838,7 +897,7 @@ function renderAll() {
 function applyLanguage() {
   i18n.applyStatic();
   $("#lang-toggle").textContent = t("switchTo");
-  $("#f-submit").textContent = t(state.editingId ? "saveEdit" : "save");
+  setKind(state.kind);
   for (const n of document.querySelectorAll("#splits .split")) {
     i18n.applyStatic(n);
     n.setAcct(n.querySelector(".acct").dataset.g);
@@ -862,6 +921,7 @@ async function main() {
   $("#add-split").addEventListener("click", () => addSplit().querySelector(".acct").click());
   $("#add-pay").addEventListener("click", () => addPay().querySelector(".amt").focus());
   $("#f-pay").addEventListener("change", updateTotal);
+  for (const b of document.querySelectorAll("#kinds button")) b.addEventListener("click", () => setKind(b.dataset.kind));
   $("#cancel-edit").addEventListener("click", () => resetForm(false));
   $("#f-desc").addEventListener("input", suggestDesc);
   // 晚一點才收起：太早收的話，點建議的那一下會落到底下的元件

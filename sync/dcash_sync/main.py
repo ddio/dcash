@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import config
 from .api import Api, ApiError
-from .bookread import BookReader, SchemaError, _dump, content_hash
+from .bookread import KINDS, BookReader, SchemaError, _dump, content_hash
 from .i18n import _
 
 GUID_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -38,7 +38,9 @@ REASONS = {
     "bad_note": "備註不合法",
     "pay_not_allowed": "付款科目不在白名單",
     "bad_splits": "分錄數量不合法",
-    "account_not_allowed": "支出科目不可用",
+    "account_not_allowed": "類別科目不可用",
+    "bad_kind": "條目種類不合法",
+    "bad_transfer": "轉帳只能有一筆正數金額，而且轉出、轉入要是不同科目",
     "bad_amount": "金額必須是非零整數",
     "over_limit": "金額超過上限 %s",
     "bad_memo": "分錄備註不合法",
@@ -99,7 +101,13 @@ def validate_entry(e: dict, meta: dict, cfg: dict) -> str:
         pay_ok = {p["g"] for p in meta["pay"]}
         if e.get("pay_account") not in pay_ok:
             return "pay_not_allowed"
-        allowed = {a["g"] for a in meta["expense"] if a["sel"]}
+        kind = e.get("kind") or "expense"
+        if kind not in KINDS:
+            return "bad_kind"
+        if kind == "transfer":        # 領錢、存錢：從 pay_account 轉到另一個付款科目
+            allowed = pay_ok - {e["pay_account"]}
+        else:
+            allowed = {a["g"] for a in meta.get(kind) or [] if a["sel"]}
         splits = e.get("splits")
         if not isinstance(splits, list) or not 1 <= len(splits) <= 30:
             return "bad_splits"
@@ -117,6 +125,8 @@ def validate_entry(e: dict, meta: dict, cfg: dict) -> str:
             total += amount
         if total <= 0:
             return "nonpositive_total"
+        if kind == "transfer" and (len(splits) != 1 or e.get("pay_extra")):
+            return "bad_transfer"
         # 分開付款：其他付款來源各付多少；每個科目只能出現一次，而且要留一部分給 pay_account
         extra = e.get("pay_extra") or []
         if not isinstance(extra, list) or len(extra) > 5:

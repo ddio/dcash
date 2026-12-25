@@ -57,7 +57,10 @@ EN = {
     "備註不合法": "invalid note",
     "付款科目不在白名單": "the paying account is not allowed",
     "分錄數量不合法": "invalid number of splits",
-    "支出科目不可用": "the expense account is not available",
+    "類別科目不可用": "the category account is not available",
+    "條目種類不合法": "invalid entry kind",
+    "轉帳只能有一筆正數金額，而且轉出、轉入要是不同科目":
+        "a transfer needs one positive amount and two different accounts",
     "金額必須是非零整數": "amounts must be non-zero whole numbers",
     "金額超過上限 %s": "amount exceeds the limit of %s",
     "分錄備註不合法": "invalid split memo",
