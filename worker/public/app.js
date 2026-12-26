@@ -17,6 +17,7 @@ const reasons = (list) => list.map(i18n.code).join(t("joinSep"));
 const state = {
   meta: null,          // {expense:[{g,n,sel}], income:[{g,n,sel}], pay:[{g,n}], default_pay}
   kind: "expense",     // 表單正在記的種類：expense、income、transfer
+  qKind: "expense",    // 查帳正在看的種類
   acctName: new Map(), // guid -> 顯示名稱
   chunks: new Map(),   // key -> {hash, txs}
   rows: [],            // 攤平後的查詢列，日期新到舊
@@ -120,11 +121,23 @@ const categories = () => (state.meta ? (state.kind === "income" ? state.meta.inc
 
 function rebuildRows() {
   const rows = [], txs = [];
+  // 快照裡的分錄依科目分成三種：支出類別、收入類別，其餘是付款科目之間轉帳的兩邊。
+  // 同一筆交易同時有支出和收入的分錄時（例如薪水裡扣的費用），在兩邊各出現一次。
+  const expense = new Set(state.meta ? state.meta.expense.map((a) => a.g) : []);
+  const income = new Set(state.meta ? (state.meta.income || []).map((a) => a.g) : []);
   for (const chunk of state.chunks.values()) {
     for (const [d, desc, note, splits, cur] of chunk.txs) {
-      const tx = makeTx(d, desc, note, cur, null, splits.map(([g, amt, memo]) => makeRow(d, desc, note, g, amt, memo, cur, null)));
-      txs.push(tx);
-      rows.push(...tx.splits);
+      const byKind = {};
+      for (const [g, amt, memo] of splits) {
+        const kind = income.has(g) ? "income" : expense.has(g) || !state.meta ? "expense" : "transfer";
+        // 帳本裡收入記在貸方（負數），顯示時轉成正數
+        (byKind[kind] = byKind[kind] || []).push(makeRow(d, desc, note, g, kind === "income" ? -amt : amt, memo, cur, null));
+      }
+      for (const [kind, list] of Object.entries(byKind)) {
+        const tx = makeTx(d, desc, note, cur, null, list, kind);
+        txs.push(tx);
+        rows.push(...tx.splits);
+      }
     }
   }
   const newestFirst = (a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
@@ -135,9 +148,9 @@ function rebuildRows() {
   // 多個項目的不帶入（每次買的組合通常不同）。
   const seen = new Map();
   for (const tx of state.txs) {
-    if (!tx.desc || seen.has(tx.desc)) continue;
+    if (!tx.desc || tx.kind === "transfer" || seen.has(tx.kind + tx.desc)) continue;
     const one = tx.splits.length === 1 ? tx.splits[0] : null;
-    seen.set(tx.desc, { desc: tx.desc, lower: tx.desc.toLowerCase(), d: tx.d, items: tx.splits.length,
+    seen.set(tx.kind + tx.desc, { kind: tx.kind, desc: tx.desc, lower: tx.desc.toLowerCase(), d: tx.d, items: tx.splits.length,
       g: one ? one.g : null, amt: one && !tx.cur && one.amt > 0 ? one.amt : null });
   }
   state.descIndex = [...seen.values()];
@@ -150,18 +163,23 @@ function makeRow(d, desc, note, g, amt, memo, cur, pending) {
 
 // 一筆交易和它的所有分錄。hay 涵蓋整筆（描述、備註、每個細目的類別與品項），
 // 所以關鍵字散在不同細目也找得到。
-function makeTx(d, desc, note, cur, pending, splits) {
+function makeTx(d, desc, note, cur, pending, splits, kind) {
   const hay = [desc, note, ...splits.flatMap((s) => [s.memo, s.acct])].join("\n").toLowerCase();
-  return { d, desc, note, cur, pending, splits, hay };
+  return { d, desc, note, cur, pending, splits, hay, kind };
 }
+
+// 一筆交易要顯示、加總的金額。轉帳的兩邊一正一負，加起來是零，所以只算轉入的那一邊。
+const txAmount = (tx, splits) => (tx.kind === "transfer" ? tx.splits.filter((s) => s.amt > 0) : splits).reduce((n, s) => n + s.amt, 0);
 
 function pendingTxs() {
   const txs = [];
   for (const e of allInbox()) {
     if (e.status === "synced") continue;   // 已入帳的會出現在快照裡
-    if ((e.kind || "expense") !== "expense") continue;   // 查帳只看支出
-    txs.push(makeTx(e.date, e.description, e.note, null, e.status,
-      e.splits.map((s) => makeRow(e.date, e.description, e.note, s.account, s.amount, s.memo, null, e.status))));
+    const kind = e.kind || "expense";
+    const row = (g, amt, memo) => makeRow(e.date, e.description, e.note, g, amt, memo, null, e.status);
+    const rows = e.splits.map((s) => row(s.account, s.amount, s.memo));
+    if (kind === "transfer") rows.push(row(e.pay_account, -e.splits[0].amount, ""));      // 轉出的那一邊
+    txs.push(makeTx(e.date, e.description, e.note, null, e.status, rows, kind));
   }
   return txs;
 }
@@ -569,8 +587,8 @@ function suggestDesc() {
   const box = $("#desc-suggest");
   const q = $("#f-desc").value.trim().toLowerCase();
   box.replaceChildren();
-  if (!q || state.kind !== "expense") return (box.hidden = true);     // 歷史資料只有支出
-  const hits = state.descIndex.filter((x) => x.lower.includes(q) && x.lower !== q)
+  if (!q) return (box.hidden = true);
+  const hits = state.descIndex.filter((x) => x.kind === state.kind && x.lower.includes(q) && x.lower !== q)
     .sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 6);
   for (const h of hits) {
     const li = el("li");
@@ -588,7 +606,7 @@ function suggestDesc() {
       const amt = rows[0] && rows[0].querySelector(".amt");
       // 只在表單還沒動過時帶入，不蓋掉已經選好的類別或填好的金額
       const untouched = rows.length === 1 && !rows[0].querySelector(".acct").dataset.g && !amt.value;
-      const usable = state.meta && state.meta.expense.some((a) => a.g === h.g && a.sel);
+      const usable = categories().some((a) => a.g === h.g);
       if (untouched && usable) {
         rows[0].setAcct(h.g);
         if (h.amt != null) { amt.value = h.amt; updateTotal(); }
@@ -661,18 +679,17 @@ function renderSearch() {
   // 如果關鍵字是散在不同細目才湊齊的，就把整筆的細目都列出來。
   const hits = [];
   for (const tx of [...pendingTxs(), ...state.txs]) {
-    if (tx.d < since || !tokens.every((t) => tx.hay.includes(t))) continue;
+    if (tx.kind !== state.qKind || tx.d < since || !tokens.every((t) => tx.hay.includes(t))) continue;
     const own = tx.splits.filter((s) => tokens.every((t) => s.hay.includes(t)));
     hits.push({ tx, matched: own.length ? own : tx.splits });
   }
   hits.sort((a, b) => (a.tx.d < b.tx.d ? 1 : a.tx.d > b.tx.d ? -1 : 0));
 
-  const sum = (splits) => splits.reduce((n, s) => n + s.amt, 0);
   let total = 0, foreign = 0;
   const years = new Map();
   for (const { tx, matched } of hits) {
     if (tx.cur) { foreign++; continue; }
-    const amount = sum(matched);
+    const amount = txAmount(tx, matched);
     total += amount;
     years.set(tx.d.slice(0, 4), (years.get(tx.d.slice(0, 4)) || 0) + amount);
   }
@@ -690,12 +707,15 @@ function renderSearch() {
 
 function renderHit({ tx, matched }) {
   const li = el("li");
-  const single = tx.splits.length === 1;
+  const xfer = tx.kind === "transfer";
+  const single = tx.splits.length === 1 || xfer;
   const top = el("div", "item-top");
-  top.append(el("span", "desc", tx.desc || t("noDesc")), el("span", "amt", money(matched.reduce((n, s) => n + s.amt, 0), tx.cur)));
+  top.append(el("span", "desc", tx.desc || t("noDesc")), el("span", "amt", money(txAmount(tx, matched), tx.cur)));
   const sub = el("div", "item-sub");
   if (tx.pending) sub.append(el("span", "tag warn", t("stPending")));
-  sub.append([tx.d, single && tx.splits[0].acct, single && tx.splits[0].memo, tx.note].filter(Boolean).join(" · "));
+  const side = (out) => [...new Set(tx.splits.filter((s) => (s.amt < 0) === out).map((s) => s.acct))].join(t("listSep"));
+  sub.append((xfer ? [tx.d, side(true) + " → " + side(false), tx.note]
+    : [tx.d, single && tx.splits[0].acct, single && tx.splits[0].memo, tx.note]).filter(Boolean).join(" · "));
   li.append(top, sub);
 
   // 點一下標題列展開「全部細項」：和記帳表單一樣一列一項（類別、金額、品項備註），最後是整筆備註。
@@ -713,7 +733,7 @@ function renderHit({ tx, matched }) {
         if (s.memo) row.append(el("div", "memo", s.memo));
         full.append(row);
       }
-      if (tx.splits.length > 1) {
+      if (tx.splits.length > 1 && !xfer) {
         const sum = el("div", "line fsum");
         sum.append(el("span", null, t("total")), el("span", "amt", money(tx.splits.reduce((n, s) => n + s.amt, 0), tx.cur)));
         full.append(sum);
@@ -922,6 +942,14 @@ async function main() {
   $("#add-pay").addEventListener("click", () => addPay().querySelector(".amt").focus());
   $("#f-pay").addEventListener("change", updateTotal);
   for (const b of document.querySelectorAll("#kinds button")) b.addEventListener("click", () => setKind(b.dataset.kind));
+  for (const b of document.querySelectorAll("#q-kinds button")) {
+    b.addEventListener("click", () => {
+      state.qKind = b.dataset.kind;
+      for (const x of document.querySelectorAll("#q-kinds button")) x.classList.toggle("active", x === b);
+      state.shown = 100;
+      renderSearch();
+    });
+  }
   $("#cancel-edit").addEventListener("click", () => resetForm(false));
   $("#f-desc").addEventListener("input", suggestDesc);
   // 晚一點才收起：太早收的話，點建議的那一下會落到底下的元件

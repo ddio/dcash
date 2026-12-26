@@ -198,9 +198,9 @@ class BookReader:
             pay += [x for x in named("pay_include") if x["g"] not in have]
         if not pay:
             raise SystemExit(_("沒有可用的付款科目，請在設定檔填 pay_accounts"))
-        # 收入類別：記現金收入時選。只上傳科目名稱，收入的交易不進快照
-        income = sorted(({"g": g, "n": a["name"], "sel": True} for g, a in accts.items()
-                         if a["type"] == "INCOME" and usable(a)), key=lambda x: x["n"])
+        # 收入類別：記現金收入時選；查帳時也用來認出收入的分錄
+        income = sorted(({"g": g, "n": a["name"], "sel": usable(a)} for g, a in accts.items()
+                         if a["type"] == "INCOME"), key=lambda x: x["n"])
         default = pay[0]["g"]
         if cfg["default_pay_account"]:
             match = [p["g"] for p in pay if p["n"] == cfg["default_pay_account"]]
@@ -235,26 +235,38 @@ class BookReader:
         return int(total) if total.denominator == 1 else round(float(total), 2)
 
     # ---- 快照 -----------------------------------------------------------
-    def snapshot_chunks(self, base_currency: str, extra=()) -> dict:
+    def snapshot_chunks(self, base_currency: str, extra=(), income=False, transfer=()) -> dict:
         """key -> (hash, body)。每年一塊，內容是含支出分錄的交易。
 
         extra 是額外類別科目的 guid；它們的分錄和支出分錄一樣收進快照。
+        income 為真時，收入科目的分錄也收。
+        transfer 是付款科目的 guid：所有分錄都落在這些科目裡的交易（領錢、存錢、繳卡費）整筆收進來。
         """
         extra = sorted(set(extra))
+        pay = sorted(set(transfer) - set(extra))
+        types = ("'EXPENSE', 'INCOME'" if income else "'EXPENSE'")
+        mixed = set()       # 有分錄落在付款科目以外的交易：不是單純的轉帳，付款那一邊不收
+        if pay:
+            mixed = {r[0] for r in self.db.execute(
+                "SELECT DISTINCT tx_guid FROM splits WHERE account_guid NOT IN (%s)"
+                % ",".join("?" * len(pay)), pay)}
+        pay_set = set(pay)
         notes = dict(self.db.execute(
             "SELECT obj_guid, string_val FROM slots WHERE name = 'notes'"
             " AND string_val IS NOT NULL AND string_val != ''"))
         rows = self.db.execute(
             "SELECT t.guid, t.post_date, t.description, c.mnemonic,"
-            " s.account_guid, s.value_num, s.value_denom, s.memo"
+            " s.account_guid, s.value_num, s.value_denom, s.memo, a.account_type"
             " FROM splits s JOIN transactions t ON t.guid = s.tx_guid"
             " JOIN accounts a ON a.guid = s.account_guid"
             " LEFT JOIN commodities c ON c.guid = t.currency_guid"
-            " WHERE a.account_type = 'EXPENSE' OR s.account_guid IN (%s)"
-            " ORDER BY t.post_date, t.guid, s.guid" % ",".join("?" * len(extra)), extra)
+            " WHERE a.account_type IN (%s) OR s.account_guid IN (%s)"
+            " ORDER BY t.post_date, t.guid, s.guid" % (types, ",".join("?" * len(extra + pay))), extra + pay)
         by_year = {}
         current, current_guid = None, None
-        for guid, post, desc, cur, acct, num, denom, memo in rows:
+        for guid, post, desc, cur, acct, num, denom, memo, kind in rows:
+            if acct in pay_set and kind not in ("EXPENSE", "INCOME") and guid in mixed:
+                continue
             if guid != current_guid:
                 date = _local_date(post)
                 note = MARKER_RE.sub("", notes.get(guid, "")).strip()

@@ -53,6 +53,7 @@ form { display: grid; gap: 10px; }
 .kinds { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .kinds button { flex: 1; border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 9px 4px; }
 .kinds button + button { border-left: 1px solid var(--line); }
+#q-kinds { margin-bottom: 10px; }
 .kinds button.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 #pay-rest { text-align: right; }
 

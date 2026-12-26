@@ -275,10 +275,19 @@ class RoundTrip(unittest.TestCase):
             self.assertEqual(reader.balance(cash), before[cash] + 2000 + 500)
             self.assertEqual(reader.balance(card), before[card] + 1000 - 500)
             self.assertEqual(reader.balance(fee), -3000)
-            # 收入和轉帳都不進快照
+            # 預設只有支出進快照；收入、轉帳要另外指定
             descs = [t[1] for _h, body in reader.snapshot_chunks("TWD").values() for t in json.loads(body)]
             self.assertNotIn("演講", descs)
             self.assertNotIn("領錢", descs)
+            self.assertEqual(sync_main.snapshot(reader, dict(cfg, snapshot_kinds=[]), meta), reader.snapshot_chunks("TWD"))
+            txs = {t[1]: t[3] for _h, body in sync_main.snapshot(reader, cfg, meta).values() for t in json.loads(body)}
+            self.assertEqual(txs["演講"], [[fee, -3000, "領據"]])               # 收入只收收入科目那一邊
+            self.assertEqual(sorted(s[:2] for s in txs["領錢"]), sorted([[cash, 500], [card, -500]]))
+            for desc, splits in txs.items():                                    # 支出的付款那一邊不收
+                if desc not in ("演講", "領錢"):
+                    self.assertFalse({s[0] for s in splits} & {cash, card}, desc)
+            with self.assertRaises(SystemExit):
+                sync_main.snapshot(reader, dict(cfg, snapshot_kinds=["expense"]), meta)
         finally:
             reader.close()
 

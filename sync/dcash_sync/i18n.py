@@ -59,6 +59,8 @@ EN = {
     "分錄數量不合法": "invalid number of splits",
     "類別科目不可用": "the category account is not available",
     "條目種類不合法": "invalid entry kind",
+    "snapshot_kinds 只能填 income、transfer，不能填：%s":
+        "snapshot_kinds accepts only income and transfer; not allowed: %s",
     "轉帳只能有一筆正數金額，而且轉出、轉入要是不同科目":
         "a transfer needs one positive amount and two different accounts",
     "金額必須是非零整數": "amounts must be non-zero whole numbers",

@@ -16,6 +16,7 @@ DEFAULTS = {
     "pay_include": [],            # 自動挑之外，另外要列出的科目全名（例如常用來轉帳的那個銀行帳戶）
     "default_pay_account": None,  # 科目全名；留空 = pay_accounts 的第一個
     "extra_accounts": [],          # 支出以外、也要能選成類別的科目全名（例如代墊款的應收帳款）
+    "snapshot_kinds": ["income", "transfer"],  # 支出以外，也放進快照供查帳的交易：income 收入、transfer 付款科目之間的轉帳
     "balance_accounts": None,     # 要在網頁顯示餘額的科目全名；None = 付款科目中的 CASH 類
     "quiet_seconds": 120,         # 帳本檔案多久沒變動才視為同步軟體已靜止
     "max_amount": 200000,         # 單一分錄金額上限，超過就拒收

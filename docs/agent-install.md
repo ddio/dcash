@@ -166,8 +166,11 @@ they advance for others (a receivable) or similar, add those account names to
 
 Tell the user what gets uploaded: every split in an expense account (date,
 description, notes, account, amount) and the balance of the chosen cash accounts.
-Income account names are uploaded too (they are the categories for recording income),
-but no income transactions, investments or other asset balances.
+By default the same fields are uploaded for income splits and for transfers between the
+paying accounts (withdrawals, deposits, card payments), so they can be searched too; ask
+the user, and set `"snapshot_kinds": []` if they want expenses only (income account names
+are still uploaded, as categories for recording income). Nothing about investments or
+other asset balances.
 
 ## Step 4: hook into GnuCash
 

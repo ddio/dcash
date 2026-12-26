@@ -1,7 +1,7 @@
 # dcash：GnuCash 的手機隨手記
 
 > A phone-friendly companion for [GnuCash](https://gnucash.org/) books stored as SQLite.
-> Jot down cash expenses (with splits) and search your expense history from a mobile web page;
+> Jot down expenses (with splits), cash income and transfers, and search your history from a mobile web page;
 > a small desktop script writes the entries back into the book through the official Python bindings.
 > Runs on Cloudflare's free tier behind email one-time-PIN login. This README is in Mandarin; see the [English landing page](https://dcash.ddio.io/en/).
 
@@ -11,7 +11,7 @@ GnuCash 只有桌面版，現金花費很容易忘記記。dcash 讓你：
 
 - 用手機網頁隨手記下支出，支援分割交易（一筆跨多個類別），也能分開付款（例如一部分付現、一部分轉帳）。
 - 記現金收入（例如簽領據拿到的講師費，放進錢包或戶頭），以及領錢、存錢這類付款科目之間的轉帳。
-- 用關鍵字查歷史支出：某類花了多少、某樣東西以前買多少錢。
+- 用關鍵字查歷史：某類花了多少、某樣東西以前買多少錢；收入和領錢、存錢的紀錄也查得到。
 - 看現金錢包「應該剩多少」，隨時和實體錢包對帳。
 - 沒訊號也能記、也能查，恢復連線後自動補送。
 - 介面有華語與英語：網頁依瀏覽器語言、桌機依作業系統語系自動切換，也可以手動指定。
@@ -22,7 +22,7 @@ GnuCash 只有桌面版，現金花費很容易忘記記。dcash 讓你：
 ```
 手機 ──(Cloudflare Access：email 驗證碼)──> Worker + D1
                                              ├ entries：待入帳條目
-                                             └ chunks ：支出快照（每年一塊）
+                                             └ chunks ：查詢用快照（每年一塊）
                                                  ▲ 上傳快照        │ 領取條目
                                          桌機 sync/dcash-sync（開關 GnuCash 時執行）
                                                  │ 官方 Python bindings
@@ -46,7 +46,7 @@ GnuCash 只有桌面版，現金花費很容易忘記記。dcash 讓你：
 - 只記**單一幣別**（預設 TWD、整數金額）的支出、收入，以及付款科目之間的轉帳。外幣、投資買賣請回 GnuCash 記。
 - 假設同一時間只有一個地方在寫帳本。帳本放在雲端硬碟同步資料夾沒問題，
   但 dcash 不處理兩台電腦同時編輯的情況，只會在偵測到衝突副本時停手並提醒。
-- 支出歷史會上傳到你自己的 Cloudflare 帳號，並快取在手機瀏覽器裡。介意的話請不要使用。
+- 支出、收入與轉帳的歷史會上傳到你自己的 Cloudflare 帳號，並快取在手機瀏覽器裡。介意的話請不要使用。
 
 ## 同步規則
 
@@ -154,6 +154,7 @@ sed "s|^Exec=gnucash %f|Exec=$PWD/sync/gnucash-with-dcash %f|" \
 | `pay_include` | `[]` | 自動挑之外，另外要列出的科目全名清單，接在自動挑的後面。例如只想多列常用來轉帳的那一個銀行帳戶，而不是所有 `BANK` 類科目 |
 | `default_pay_account` | 清單第一個 | 表單預設的付款來源 |
 | `extra_accounts` | `[]` | 支出以外、也要能選成類別的科目全名清單，例如幫人代墊的應收帳款。這些科目的分錄也會進快照、可以查詢 |
+| `snapshot_kinds` | `["income", "transfer"]` | 支出以外，也要上傳供查帳的交易：`income` 是收入科目的分錄，`transfer` 是付款科目之間的轉帳（領錢、存錢、繳卡費）。不想上傳收入就拿掉 `income`；`[]` = 只上傳支出 |
 | `balance_accounts` | 付款科目中的 CASH 類 | 要在網頁顯示餘額的科目全名清單；`[]` = 都不顯示 |
 | `quiet_seconds` | 120 | 帳本檔案要靜止多久才寫入 |
 | `max_amount` | 200000 | 單一分錄金額上限 |
@@ -169,8 +170,9 @@ sed "s|^Exec=gnucash %f|Exec=$PWD/sync/gnucash-with-dcash %f|" \
 - 網頁身分只能讀快照、寫 inbox；`/sync/*` 只接受 service token。
 - 雲端資料不被信任：桌機入帳前會重新驗證每一筆，科目必須在帳本實際存在的白名單內。
   即使雲端被攻破，最壞情況是多出幾筆有標記、可從備份還原的支出。
-- 快照只包含支出科目（以及你在 `extra_accounts` 指定的科目）的分錄（日期、描述、備註、科目、金額），不含收入、投資。
-- 收入科目只上傳名稱（記收入時要選類別）；收入與轉帳的交易不進快照，入帳後在網頁上查不到。
+- 快照只包含支出科目（以及你在 `extra_accounts` 指定的科目）的分錄（日期、描述、備註、科目、金額）。
+  預設也包含收入科目的分錄，以及付款科目之間的轉帳，可以用 `snapshot_kinds` 關掉。投資買賣、其他資產之間的往來不上傳。
+- 收入科目的名稱一律會上傳（記收入時要選類別）。
 - 資產餘額只上傳 `balance_accounts` 指定的科目（預設只有現金錢包）。
 - 變更類請求檢查 Origin；嚴格 CSP、不載入第三方資源；預覽網址關閉。
 

@@ -166,6 +166,17 @@ def extra_guids(meta: dict) -> list:
     return [a["g"] for a in meta["expense"] if a.get("x")]
 
 
+def snapshot(reader, cfg: dict, meta: dict) -> dict:
+    """依設定的 snapshot_kinds 產生快照：支出一定有，收入和轉帳可以關掉。"""
+    kinds = cfg.get("snapshot_kinds")
+    kinds = ["income", "transfer"] if kinds is None else kinds
+    bad = [k for k in kinds if k not in ("income", "transfer")]
+    if bad:
+        raise SystemExit(_("snapshot_kinds 只能填 income、transfer，不能填：%s") % "、".join(map(str, bad)))
+    return reader.snapshot_chunks(cfg["currency"], extra_guids(meta), income="income" in kinds,
+                                  transfer=[p["g"] for p in meta["pay"]] if "transfer" in kinds else ())
+
+
 def selftest(cfg: dict, meta: dict) -> None:
     """在帳本副本上實際寫一筆再讀回來，確認這版 GnuCash 與本程式的假設相容。"""
     from .bookwrite import write_entries
@@ -195,7 +206,7 @@ def selftest(cfg: dict, meta: dict) -> None:
             if err:
                 raise SchemaError(_("自我檢測：") + err)
             found = any(t[1] == "dcash selftest" and len(t[3]) == 2
-                        for _hash, body in check.snapshot_chunks(cfg["currency"], extra_guids(meta)).values()
+                        for _hash, body in snapshot(check, cfg, meta).values()
                         for t in json.loads(body))
             if not found:
                 raise SchemaError(_("自我檢測：快照裡找不到剛寫入的交易"))
@@ -254,7 +265,7 @@ def upload_snapshot(api: Api, reader: BookReader, meta: dict, cfg: dict, remote:
     if remote.get("meta_hash") != meta_hash:
         api.put_meta(meta_hash, meta)
         changed += 1
-    chunks = reader.snapshot_chunks(cfg["currency"], extra_guids(meta))
+    chunks = snapshot(reader, cfg, meta)
     have = remote.get("chunks", {})
     for key, (digest, body) in sorted(chunks.items()):
         if have.get(key) != digest:
