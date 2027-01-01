@@ -588,8 +588,11 @@ function suggestDesc() {
   const q = $("#f-desc").value.trim().toLowerCase();
   box.replaceChildren();
   if (!q) return (box.hidden = true);
-  const hits = state.descIndex.filter((x) => x.kind === state.kind && x.lower.includes(q) && x.lower !== q)
-    .sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 6);
+  // 排序：描述和輸入完全相同的最前面（選它可以帶入類別與金額），再來是以輸入開頭的，最後是中間含有的；
+  // 同一級裡最近用過的在前。
+  const rank = (x) => (x.lower === q ? 0 : x.lower.startsWith(q) ? 1 : 2);
+  const hits = state.descIndex.filter((x) => x.kind === state.kind && x.lower.includes(q))
+    .sort((a, b) => rank(a) - rank(b) || (a.d < b.d ? 1 : a.d > b.d ? -1 : 0)).slice(0, 6);
   for (const h of hits) {
     const li = el("li");
     const hint = h.g
