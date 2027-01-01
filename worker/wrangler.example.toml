@@ -4,6 +4,11 @@ compatibility_date = "2025-06-01"
 workers_dev = true
 preview_urls = false          # 預覽網址不受 Access 保護，直接關掉
 
+# 進線機房離 D1 很遠時（例如臺灣的連線被帶到美西），讓程式改在資料庫旁邊跑。
+# 用 `npx wrangler d1 info dcash` 看 running_in_region，再填最近的雲端區域。
+# [placement]
+# region = "aws:ap-east-1"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
